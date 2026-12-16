@@ -39,7 +39,7 @@ export async function gettingStartedSmoke(context,url,instrument){
     assert.equal(await page.locator('[data-help-step="granary"]').evaluate(e=>e.classList.contains('done')),false,'a construction site is not enough');
     await page.evaluate(id=>{const s=window.__game.registry.get('application').scene,b=s.buildings.find(b=>b.id===id);b.construction.workDone=b.construction.requiredWork;b.construction.progress=100;s.constructionSystem.finish(b);},site);
     assert.equal(await page.locator('[data-help-step="granary"]').evaluate(e=>e.classList.contains('done')),true);
-    assert.equal(await page.locator('#help-steps .help-step.current').getAttribute('data-help-step'),'farmhouse');
+    assert.equal(await page.locator('#help-steps .help-step.current').getAttribute('data-help-step'),'builder');
     assert.match(await page.locator('#help-summary').textContent(),/^1 of 8 done/);
     assert.equal(await page.locator('#help-count').textContent(),'1 / 8');
     console.log('PASS Getting started: docked window under the top bar, folds and remembers it, a step opens the Buildings menu, a completed Granary (not its site) ticks step 1 (E3 order)');
