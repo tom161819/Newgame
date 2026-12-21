@@ -19,7 +19,7 @@ The nightly workflow *Full browser regression* is still red on `main` (every nig
 None. SAVE_VERSION unchanged.
 
 ## Testing
-`npm test` 1547/1547. `npm run build:pages`, then `npm run smoke -- --base=/Newgame/ --full` (cloud container, software rendering): passes through `--marking` (12 steps) and stopped at `--walls-2` before its rewrite. The rewritten `--walls-2` had not been run when this record was written; see the next record or commit for its result.
+`npm test` 1547/1547. `npm run build:pages`, then `npm run smoke -- --base=/Newgame/ --full` (cloud container, software rendering): passes through `--marking` (12 steps) and stopped at `--walls-2` before its rewrite. After the rewrite and a fix of a race in `--getting-started` (the collapsed flag is stored on the dialog toggle event, after the click returns) the run passes 14 steps, through `--walls-2` and `--residents-3`, and stops at `--world-look-2`.
 
 ## Notes for the next agent
 `--full --keep-going` on 21 Dec 2026 before these fixes: 33 PASS, 90 FAIL. Many of those were the ranks. Run without `--keep-going` to see what CI sees; `--getting-started` fails under `--keep-going` but passes in the plain run (not analysed). Next stale steps seen after `--walls-2`: `world-look-2`, `material-yard` and `depleted-mine` (no valid Quarry site), `approved-art`, `big-nature`, `woodcutter-trees` (save check `nature: oak_tree`), `iron-mine-spot`, `animals-3`, `farmhouse-store`.

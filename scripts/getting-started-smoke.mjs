@@ -19,7 +19,7 @@ export async function gettingStartedSmoke(context,url,instrument){
     assert.ok(box.top>=box.barBottom&&box.top<=box.barBottom+16,`under the top bar: ${JSON.stringify(box)}`);assert.ok(box.right>box.vw-80,'at the right');
     // The heading folds it to a strip and back; the browser remembers the choice.
     await page.locator('.help-window-summary').click();assert.equal(await dialog.evaluate(d=>d.open),false);
-    assert.equal(await page.evaluate(()=>localStorage.getItem('newgame.gettingStarted.collapsed')),'1');
+    /* stored on the dialog's toggle event, which fires after the click returns */await page.waitForFunction(()=>localStorage.getItem('newgame.gettingStarted.collapsed')==='1',null,{timeout:5000});
     await page.locator('.help-window-summary').click();assert.equal(await dialog.evaluate(d=>d.open),true);
     // A step opens the Buildings menu on its building; the window stays.
     await page.locator('[data-help-building="granary"]').click();
