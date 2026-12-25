@@ -21,5 +21,5 @@ None. SAVE_VERSION unchanged.
 ## Notes for the next agent
 Next stale steps, in CI order:
 - `--iron-mine-spot`: the nearest Iron Deposit is 28.3 tiles from `startCentre()` where the scenario expects about 18.6, and the whole scenario still assumes a mine *beside* the deposit; since "An Iron Mine is built over its Iron Deposit, like a Quarry" it needs a rewrite, not a changed number. Check first whether the "free spot beside the nearest deposit" rule (generator 5) still exists in the game.
-- `--farmhouse-store`: fails on a `deepEqual` of a goods list that starts with `wheat` (not analysed).
+- `--farmhouse-store`: not stable. One run failed on a `deepEqual` of a goods list that starts with `wheat`, the next one earlier in the shared `placeBlueprint` helper (`scripts/building-menu-smoke.mjs`): "farmhouse blueprint not placed after 4 sites; status: The slope is too steep here". The helper picks sites without knowing the slope rule, so any scenario using it can fail by chance; teach it to skip steep sites (or try more sites) first, then look at the goods list.
 - then the rest of the list in `nightly-getting-started-order.md`.
