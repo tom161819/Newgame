@@ -36,7 +36,7 @@ export async function performanceSmoke(context,url,instrument){
       const place=()=>{const c=s.buildings.find(b=>b.type==='castle')??s.character.tile,keep=s.pointerTile;
         while(queue.length){const id=queue[0],d=s.objectRegistry.require(id),center=id==='wheat_field'?s.buildings.find(b=>b.type==='farmhouse'):c;if(!center||!s.inventory.canAfford(d.cost))return;let done=false;
           for(let r=id==='wheat_field'?2:4;r<30&&!done;r++)for(let y=center.y-r;y<=center.y+r&&!done;y++)for(let x=center.x-r;x<=center.x+r&&!done;x++){if(Math.max(Math.abs(x-center.x),Math.abs(y-center.y))!==r)continue;
-            s.selectedBuilding=d;s.buildMode=true;s.previewAnchor={x,y};s.previewKey=null;s.updateBuildingPreview();if(!String(s.previewKey).endsWith(':false:null:null'))continue;
+            s.selectedBuilding=d;s.buildMode=true;s.previewAnchor={x,y};s.previewKey=null;s.updateBuildingPreview();if(!String(s.previewKey).includes(':false:null:'))continue;
             const before=s.buildings.length;s.pointerTile=()=>({x,y});try{s.handleClick({rightButtonDown:()=>false,leftButtonDown:()=>true,updateWorldPoint(){}});}finally{s.pointerTile=keep;}if(s.buildings.length>before)done=true;}
           s.cancelBuilding?.();if(!done)return;queue.shift();}};
       place();for(const job of ['builder','hauler']){const w=s.workerSystem.liveSubjects().find(x=>x.profession==='idle');if(w)s.populationSidebar.chooseJob(w.id,job);}

@@ -25,7 +25,7 @@ export async function wikiSmoke(context,url,instrument){
     assert.equal(await page.locator('#wiki-page').getAttribute('data-wiki-current'),'building:starter_stockpile');
     assert.match(await page.locator('[data-wiki-section="live"]').textContent(),/Built: 1/);
     await page.evaluate(()=>window.__game.registry.get('application').scene.wikiPanel.show('unit:knight'));
-    assert.match(await page.locator('[data-wiki-section="numbers"]').textContent(),/Combat level needed\s*4/);
+    assert.match(await page.locator('[data-wiki-section="numbers"]').textContent(),/Training\s*60 s and 25 Gold/);
     for(const c of ['guides','units','systems'])assert.equal(await page.locator(`.wiki-category[data-wiki-category="${c}"]`).count(),1,c);
     await page.evaluate(()=>window.__game.registry.get('application').scene.wikiPanel.show('topic:chains'));
     assert.ok(await page.locator('.wiki-chain-row').count()>=10,'chains');

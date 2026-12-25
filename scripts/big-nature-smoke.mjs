@@ -42,9 +42,9 @@ export async function bigNatureSmoke(context,url,instrument){
     for(const size of ['2x1','2x2','3x2'])assert.ok(found.thickets.includes(size),`a ${size} thicket (${found.thickets.join(' ')})`);
 
     // ---- One sprite per group, on the footprint centre, sorted by the front tile; the parts are not drawn as well.
-    for(const [name,g,pattern] of [['thicket',found.thicket,new RegExp(`^thicket-${found.thicket.w}x${found.thicket.h}-(hazel|bramble)$`)],['ridge',found.ridge,/^rock-ridge-(granite|slate)$/],['obstacle',found.obstacle,/^rock-obstacles-medium-/]]){
+    for(const [name,g,pattern] of [['thicket',found.thicket,new RegExp(`^thicket-${found.thicket.w}x${found.thicket.h}-(hazel|bramble|mixed)-(spring|summer|autumn|winter)-(000|090|180|270)$`)],['ridge',found.ridge,/^rock-ridge-(granite|slate)$/],['obstacle',found.obstacle,/^rock-obstacles-medium-/]]){
       await shoot(`big-nature-${name}`,g);
-      const d=await drawn(g);if(process.env.SMOKE_DEBUG)console.log(name,JSON.stringify(g),JSON.stringify(d));assert.ok(d,`${name} drawn as one sprite`);assert.equal(d.key,'nature-atlas');assert.match(d.frame,pattern,name);
+      const d=await drawn(g);if(process.env.SMOKE_DEBUG)console.log(name,JSON.stringify(g),JSON.stringify(d));assert.ok(d,`${name} drawn as one sprite`);assert.equal(d.key,name==='thicket'?'bush-atlas':'nature-atlas');assert.match(d.frame,pattern,name);
       assert.ok(Math.abs(d.dx)<.01&&Math.abs(d.dy)<.01,`${name} at its footprint centre (${JSON.stringify(d)})`);assert.ok(d.depth>=0&&d.depth<1,`${name} sorted by its front tile (${JSON.stringify(d)})`);
       const parts=await page.evaluate(g=>{const s=window.__game.registry.get('application').scene,t=s.terrain;let n=0;for(let y=g.y;y<g.y+g.h;y++)for(let x=g.x;x<g.x+g.w;x++)if(t.bushSprites.get(`${x},${y}`)?.visible||t.tiles.get(`${x},${y}`)?.visible)n++;return n;},g);
       assert.equal(parts,0,`${name}: its bushes or rocks are not drawn one by one`);
@@ -53,7 +53,7 @@ export async function bigNatureSmoke(context,url,instrument){
     for(const season of ['Autumn','Winter']){
       await page.evaluate(season=>{const s=window.__game.registry.get('application').scene;s.terrain.setSeason(season);},season);
       await shoot(`big-nature-thicket-${season.toLowerCase()}`,found.thicket);
-      assert.equal((await drawn(found.thicket))?.frame,`thicket-${found.thicket.w}x${found.thicket.h}-${season.toLowerCase()}`);
+      assert.match((await drawn(found.thicket))?.frame,new RegExp(`^thicket-${found.thicket.w}x${found.thicket.h}-(hazel|bramble|mixed)-${season.toLowerCase()}-(000|090|180|270)$`));
     }
     await shoot('big-nature-ridge-winter',found.ridge);assert.equal((await drawn(found.ridge))?.frame,'rock-ridge-winter');
     await page.evaluate(()=>{const s=window.__game.registry.get('application').scene;s.terrain.setSeason(s.seasons.season);});
