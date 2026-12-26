@@ -24,7 +24,7 @@ export async function farmhouseStoreSmoke(context,url,instrument){
       const stored=[st.deposit(l.id,'wheat',150),st.deposit(l.id,'flour',20)];s.updateInventory?.();
       return {kind:l.kind,capacity:l.capacity,allowed:l.allowed,granaryAllowed:g.allowed,refused,stored,wheat:s.inventory.count('wheat')-before};
     },ids);
-    assert.equal(state.kind,'storage');assert.equal(state.capacity,200);assert.deepEqual(state.allowed,['wheat','flour']);
+    assert.equal(state.kind,'storage');assert.equal(state.capacity,200);assert.deepEqual(state.allowed,['wheat','flour','flax']);/* Flax since 0.143.16 */
     assert.ok(!state.granaryAllowed.includes('wheat')&&!state.granaryAllowed.includes('flour'),'the Granary takes no grain');assert.deepEqual(state.refused,[false,false]);
     assert.deepEqual(state.stored,[true,true]);assert.equal(state.wheat,150,'Farmhouse grain is kingdom stock');
     // Resource bar: Wheat sits in the raw-food group and shows the Farmhouse stock.

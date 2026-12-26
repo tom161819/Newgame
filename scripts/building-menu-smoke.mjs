@@ -97,28 +97,30 @@ export async function placeBlueprint(page,type){
   // added first (only what is missing), so each smoke keeps testing its own feature.
   await page.evaluate(type=>{const s=window.__game.registry.get('application').scene,d=s.objectRegistry.require(type);let added=false;
     for(const [id,n] of Object.entries(d.cost??{})){const have=s.inventory.count(id);if(have<n){s.inventory.add(id,n-have,{source:'Smoke fixture'});added=true;}}if(added)s.updateInventory?.();},type);
-  const before=await placed();let point;
-  for(let attempt=0;attempt<4;attempt++){
-    point=await chooseBlueprintSite(page,type);
+  // A site the game refused (for example "The slope is too steep here", m-teren-vyska) is not offered again: the next
+  // attempt takes the next free site instead of clicking the same one four times.
+  const before=await placed(),refused=[],attempts=8;let point;
+  for(let attempt=0;attempt<attempts;attempt++){
+    point=await chooseBlueprintSite(page,type,refused);
     if(attempt===0||!await page.evaluate(type=>{const s=window.__game.registry.get('application').scene;return !!s.buildMode&&s.selectedBuilding?.id===type;},type)){await page.locator('#buildings-tab').click();await page.locator('[data-building-category="all"]').click();await page.locator(`#${type}-choice`).click();}
     await clickWorld(page,point,{forBlueprint:true});
     try{await page.waitForFunction(({type,before})=>window.__game.registry.get('application').scene.buildings.filter(b=>b.type===type&&b.construction?.state==='planned').length>before,{type,before},{timeout:8000});break;}
-    catch(error){if(attempt===3)throw new Error(`${type} blueprint not placed after 4 sites; status: ${await page.locator('#status').textContent()}`);}
+    catch(error){if(attempt===attempts-1)throw new Error(`${type} blueprint not placed after ${attempts} sites; status: ${await page.locator('#status').textContent()}`);refused.push(point.tile);}
   }
   const id=await page.evaluate(type=>window.__game.registry.get('application').scene.buildings.filter(b=>b.type===type&&b.construction?.state==='planned').at(-1).id,type);
   // This helper promises one blueprint; repeat-placement tools must be dismissed before inspecting it.
   if(await page.evaluate(()=>window.__game.registry.get('application').scene.buildMode))await page.keyboard.press('Escape');
   return {id,point};
 }
-export async function chooseBlueprintSite(page,type){
-  return page.evaluate(type=>{
+export async function chooseBlueprintSite(page,type,refused=[]){
+  return page.evaluate(({type,refused})=>{const skip=new Set(refused.map(t=>`${t.x},${t.y}`));
     const s=window.__game.registry.get('application').scene,d=s.objectRegistry.require(type),occupied=new Set(s.reservedTiles().map(t=>`${t.x},${t.y}`)),start=s.character.tile;
     for(let y=35;y<70;y++)for(let x=35;x<70;x++){
-      const distance=Math.hypot(x-start.x,y-start.y);if(distance<5||distance>10)continue;const tiles=[];for(let dy=0;dy<d.height;dy++)for(let dx=0;dx<d.width;dx++)tiles.push({x:x+dx,y:y+dy});
+      const distance=Math.hypot(x-start.x,y-start.y);if(distance<5||distance>10||skip.has(`${x},${y}`))continue;const tiles=[];for(let dy=0;dy<d.height;dy++)for(let dx=0;dx<d.width;dx++)tiles.push({x:x+dx,y:y+dy});
       if(!tiles.every(t=>s.map[t.y]?.[t.x]===0&&!occupied.has(`${t.x},${t.y}`)&&!s.resourceOccupancy.has(`${t.x},${t.y}`)))continue;
-      return {x:s.map.length*32+(x-y)*32,y:128+(x+y+1)*16};
+      return {x:s.map.length*32+(x-y)*32,y:128+(x+y+1)*16,tile:{x,y}};
     }throw Error(`No free ${type} blueprint site.`);
-  },type);
+  },{type,refused});
 }
 export async function supplyAndBuild(page,{id,point}){
   // There is no Deliver Materials button: Build with King first carries the missing materials, then builds.
