@@ -21,15 +21,17 @@ export async function sideCardsSmoke(context,url,instrument){
       await page.locator('#employment-tab').click();assert.deepEqual(await open(),{policy:false,population:false,employment:false},'a second click closes it');
       if(process.env.SMOKE_SHOTS&&style==='studio'){await page.locator('#policy-tab').click();await page.screenshot({path:`${process.env.SMOKE_SHOTS}/side-cards-policy.png`});await page.locator('#policy-tab').click();}
     }
-    // A tax change in the card shows in the Castle panel's slider (the same policy), and Cancel in either clears it.
+    // A tax change in the card shows in the Castle panel's slider (the same policy). Since owner point 87 a change holds
+    // at once: there is no "from tomorrow" line and no Cancel; the scenario puts the tax back itself at the end.
+    const tax=await page.evaluate(()=>window.__game.registry.get('application').scene.policy.tax);
     await page.locator('#policy-tab').click();const card=page.locator('#policy-card .policy-slider-tax input');await card.focus();for(let i=0;i<6;i++)await page.keyboard.press('ArrowRight');
-    assert.equal(await card.getAttribute('data-level'),'high');await page.locator('#policy-card [data-policy="pending"]:not([hidden])').waitFor();
+    assert.equal(await card.getAttribute('data-level'),'high');assert.equal(await page.locator('#policy-card [data-policy="pending"]').count(),0,'no pending line');assert.notEqual(await page.evaluate(()=>window.__game.registry.get('application').scene.policy.tax),tax,'the change holds at once');
     await page.locator('#employment-tab').click();assert.equal(await page.locator('#policy-tax').getAttribute('data-level'),'high','the Castle panel shows the card\'s choice');
     // A priority change in the Employments card is the Castle window's own control.
     const select=page.locator('#employment-panel [data-priority-profession="miner"]');await select.selectOption('5');
     assert.equal(await page.evaluate(()=>window.__game.registry.get('application').scene.employment.priorities.miner),5);
     await page.evaluate(()=>{const s=window.__game.registry.get('application').scene;s.employmentPanel.close();s.employmentPanel.open();});assert.equal(await select.inputValue(),'5');
-    await page.evaluate(()=>window.__game.registry.get('application').scene.policy.cancel());
+    await page.evaluate(tax=>window.__game.registry.get('application').scene.policy.set('tax',tax),tax);
     console.log('PASS Side cards: Kingdom Policy – Population – Employments on one edge in all five styles, one card open at a time, the Policy card and the Castle panel share the policy, Employments is the Castle window');
   }finally{await page.close();}
 }
