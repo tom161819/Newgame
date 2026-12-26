@@ -17,8 +17,16 @@ async function hoverPoint(page,id){
     const c=s.cameras.main,r=s.game.canvas.getBoundingClientRect();return {x:r.left+((world.x-c.worldView.x)*c.zoom)*r.width/c.width,y:r.top+((world.y-c.worldView.y)*c.zoom)*r.height/c.height};
   },id);
 }
-async function rest(page,id,ms=950){
-  const p=await hoverPoint(page,id);await page.mouse.move(5,5);await page.waitForTimeout(80);await page.mouse.move(p.x,p.y);await page.mouse.move(p.x+1,p.y);await page.waitForTimeout(ms);
+// The pointer leaves the map over the title bar, not in the window's corner: within 15 px of the window edge the camera
+// scrolls (edge scrolling in WorldCamera), and the building would no longer be under the point measured before.
+// Phaser handles pointer events once a frame: leaving the map and coming back must not land in the same frame (on a slow
+// machine a frame takes 200 ms), or the queued "out" hides the tooltip that the hover has just started.
+const frames=page=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(r)))));
+async function rest(page,id,ms=950,appear=false){
+  const p=await hoverPoint(page,id);await page.mouse.move(100,22);await frames(page);await page.mouse.move(p.x,p.y);await page.mouse.move(p.x+1,p.y);await page.waitForTimeout(ms);
+  // On a slow machine (software rendering, about 5 frames a second) the pointer move and the tooltip arrive late, so a
+  // caller that expects the tooltip waits up to 4 s more for it. The "not before 0.4 s" check keeps its exact time.
+  if(appear)await page.waitForFunction(()=>!document.querySelector('#store-preview').hidden,null,{timeout:4000}).catch(()=>{});
   return page.evaluate(()=>{const t=document.querySelector('#store-preview');return {visible:!t.hidden,building:t.classList.contains('building-tooltip'),lines:[...t.children].map(c=>c.textContent.trim())};});
 }
 export async function buildingTooltipSmoke(context,url,instrument){
@@ -35,11 +43,11 @@ export async function buildingTooltipSmoke(context,url,instrument){
     await page.evaluate(id=>{const s=window.__game.registry.get('application').scene;s.foodStorage.deposit(`farmhouse-${id}`,'wheat',40);},farm.id);
     // Not before the delay, then the tooltip.
     const early=await rest(page,farm.id,400);assert.equal(early.visible,false,'nothing after 0.4 s');
-    const f=await rest(page,farm.id);assert.ok(f.visible&&f.building,'Farmhouse tooltip after 0.8 s');assert.match(f.lines[0],/^Farmhouse/);assert.ok(f.lines.some(l=>/^Workers \d+ \/ 3$/.test(l)),f.lines.join(' | '));assert.ok(f.lines.some(l=>/40 \/ 200$/.test(l)),'the grain store');assert.ok(f.lines.length<=4);
+    const f=await rest(page,farm.id,950,true);assert.ok(f.visible&&f.building,'Farmhouse tooltip after 0.8 s');assert.match(f.lines[0],/^Farmhouse/);assert.ok(f.lines.some(l=>/^Workers \d+ \/ 3$/.test(l)),f.lines.join(' | '));assert.ok(f.lines.some(l=>/40 \/ 200$/.test(l)),'the grain store');assert.ok(f.lines.length<=4);
     if(process.env.SMOKE_SHOTS)await page.screenshot({path:`${process.env.SMOKE_SHOTS}/building-tooltip.png`});
-    if(starter!=null){const st=await rest(page,starter);assert.ok(st.visible);assert.match(st.lines.at(-1),/\d+ \/ 300$/,'store: used / capacity');assert.ok(st.lines.length<=4);}
-    const h=await rest(page,house.id);assert.ok(h.visible);assert.match(h.lines[1],/^Residents \d+ \/ \d+/);
-    const c=await rest(page,site.id);assert.ok(c.visible);assert.match(c.lines[1],/^Construction \d+ %$/);assert.ok(c.lines.length<=4);
+    if(starter!=null){const st=await rest(page,starter,950,true);assert.ok(st.visible);assert.match(st.lines.at(-1),/\d+ \/ 300$/,'store: used / capacity');assert.ok(st.lines.length<=4);}
+    const h=await rest(page,house.id,950,true);assert.ok(h.visible);assert.match(h.lines[1],/^Residents \d+ \/ \d+/);
+    const c=await rest(page,site.id,950,true);assert.ok(c.visible);assert.match(c.lines[1],/^Construction \d+ %$/);assert.ok(c.lines.length<=4);
     // Leaving hides it at once.
     await page.mouse.move(5,780);await page.waitForTimeout(100);assert.equal(await page.locator('#store-preview').isVisible(),false);
     // Build mode: nothing.
@@ -53,7 +61,7 @@ export async function buildingTooltipSmoke(context,url,instrument){
     await page.evaluate(()=>{window.__game.registry.get('application').scene.demolitionUI.selectedId=null;});
     // Settings switch off: nothing; on again: back.
     await page.evaluate(()=>{const box=document.querySelector('#settings-building-tooltips');box.checked=false;box.dispatchEvent(new Event('change'));});assert.equal((await rest(page,farm.id)).visible,false,'switched off');
-    await page.evaluate(()=>{const box=document.querySelector('#settings-building-tooltips');box.checked=true;box.dispatchEvent(new Event('change'));});assert.equal((await rest(page,farm.id)).visible,true);
+    await page.evaluate(()=>{const box=document.querySelector('#settings-building-tooltips');box.checked=true;box.dispatchEvent(new Event('change'));});assert.equal((await rest(page,farm.id,950,true)).visible,true);
     assert.equal(await page.evaluate(()=>localStorage.getItem('newgame.buildingTooltips')),'on');
     // A longer delay (as the Dev slider sets it, 2 s): not yet after 1 s.
     // (The bundled modules are not importable from the page; the slider's value reaches StorePreview as buildingDelay.)
