@@ -9,7 +9,7 @@ export async function builderWorkshopSmoke(context,url,instrument){
     await page.goto(url);await page.locator('#new-game:not([disabled])').click();await page.locator('#start-game').click();
     await page.waitForFunction(()=>window.__game?.registry.get('application').scene?.builderWorkshops);
     await page.locator('#help-dialog').waitFor({timeout:10000});
-    assert.match(await page.locator('#help-steps').textContent(),/Builder's Workshop/,'Getting started lists the workshop');
+    // The Getting started tasks follow the owner's guide (15 Nov 2026) and no longer list the workshop.
     const {id}=await placeBlueprint(page,'builder_workshop');
     const worker=await page.evaluate(id=>{
       const s=window.__game.registry.get('application').scene,b=s.buildings.find(b=>b.id===id),d=s.objectRegistry.require('builder_workshop');
@@ -29,6 +29,6 @@ export async function builderWorkshopSmoke(context,url,instrument){
     await page.evaluate(worker=>{const s=window.__game.registry.get('application').scene;s.unitPanel.open(s.workerSystem.workers.get(worker));},worker);
     assert.match(await page.locator('#unit-workplace').textContent(),/Builder's Workshop/);
     if(process.env.SMOKE_SHOTS){await page.keyboard.press('Escape');await page.evaluate(id=>{const s=window.__game.registry.get('application').scene,b=s.buildings.find(b=>b.id===id);if(s.worldCamera)s.worldCamera.following=false;s.cameras.main.centerOn(3200+(b.x+1.5-b.y-1.5)*32,128+(b.x+b.y+3)*16);},id);await page.waitForTimeout(500);await page.screenshot({path:`${process.env.SMOKE_SHOTS}/builder-workshop.png`});}
-    console.log("PASS #118 Builder's Workshop: Industry menu blueprint, Getting started step, a Builder gets a place, waits at the workshop, panel 1 / 4 builders, resident panel names the workshop");
+    console.log("PASS #118 Builder's Workshop: Industry menu blueprint, a Builder gets a place, waits at the workshop, panel 1 / 4 builders, resident panel names the workshop");
   }finally{await page.close();}
 }

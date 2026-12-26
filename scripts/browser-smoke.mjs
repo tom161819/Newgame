@@ -170,6 +170,10 @@ try{
   // the lift on again.
   await context.addInitScript(()=>{try{if(!localStorage.getItem('newgame.terrainLift'))localStorage.setItem('newgame.terrainLift','off');}catch{}});
   await context.addInitScript(()=>{try{if(!localStorage.getItem('newgame.setupCustom'))localStorage.setItem('newgame.setupCustom','open');if(!localStorage.getItem('newgame.tutorial'))localStorage.setItem('newgame.tutorial','off');if(!localStorage.getItem('newgame.tips'))localStorage.setItem('newgame.tips','off');}catch{}});
+  // m-uroven-kralovstvi: the scenarios were written before buildings and the population cap followed the Castle level
+  // (GameScene sets scene.kingdomRanks=true; the game has no switch for it), so they run with the ranks off, like the
+  // Test map. The assignment is caught on its way to the scene; nothing is added to the game. SMOKE_RANKS=on keeps them.
+  if(process.env.SMOKE_RANKS!=='on')await context.addInitScript(()=>{Object.defineProperty(Object.prototype,'kingdomRanks',{configurable:true,get(){return undefined;},set(){Object.defineProperty(this,'kingdomRanks',{value:false,writable:true,configurable:true,enumerable:true});}});});
   // E3: the smokes were written for the Getting started window after New Game; the arrow tutorial has its own smoke.
   if(process.env.SMOKE_UI_STYLE)await context.addInitScript(style=>{try{localStorage.setItem('newgame.uiStyle',style);}catch{}},process.env.SMOKE_UI_STYLE);page.on('request',request=>requests.push(request.url()));
   const instrument=async p=>{

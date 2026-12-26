@@ -19,7 +19,7 @@ export async function gettingStartedSmoke(context,url,instrument){
     assert.ok(box.top>=box.barBottom&&box.top<=box.barBottom+16,`under the top bar: ${JSON.stringify(box)}`);assert.ok(box.right>box.vw-80,'at the right');
     // The heading folds it to a strip and back; the browser remembers the choice.
     await page.locator('.help-window-summary').click();assert.equal(await dialog.evaluate(d=>d.open),false);
-    assert.equal(await page.evaluate(()=>localStorage.getItem('newgame.gettingStarted.collapsed')),'1');
+    /* stored on the dialog's toggle event, which fires after the click returns */await page.waitForFunction(()=>localStorage.getItem('newgame.gettingStarted.collapsed')==='1',null,{timeout:5000});
     await page.locator('.help-window-summary').click();assert.equal(await dialog.evaluate(d=>d.open),true);
     // A step opens the Buildings menu on its building; the window stays.
     await page.locator('[data-help-building="granary"]').click();
@@ -39,7 +39,7 @@ export async function gettingStartedSmoke(context,url,instrument){
     assert.equal(await page.locator('[data-help-step="granary"]').evaluate(e=>e.classList.contains('done')),false,'a construction site is not enough');
     await page.evaluate(id=>{const s=window.__game.registry.get('application').scene,b=s.buildings.find(b=>b.id===id);b.construction.workDone=b.construction.requiredWork;b.construction.progress=100;s.constructionSystem.finish(b);},site);
     assert.equal(await page.locator('[data-help-step="granary"]').evaluate(e=>e.classList.contains('done')),true);
-    assert.equal(await page.locator('#help-steps .help-step.current').getAttribute('data-help-step'),'farmhouse');
+    assert.equal(await page.locator('#help-steps .help-step.current').getAttribute('data-help-step'),'builder');
     assert.match(await page.locator('#help-summary').textContent(),/^1 of 8 done/);
     assert.equal(await page.locator('#help-count').textContent(),'1 / 8');
     console.log('PASS Getting started: docked window under the top bar, folds and remembers it, a step opens the Buildings menu, a completed Granary (not its site) ticks step 1 (E3 order)');

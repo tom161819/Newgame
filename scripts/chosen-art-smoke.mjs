@@ -18,7 +18,7 @@ export async function chosenArtSmoke(context,url,instrument){
         const b={id:Math.max(0,...s.buildings.map(b=>b.id))+1,type,definition:d,x:spot.x,y:spot.y,tiles};s.buildings.push(b);for(const t of tiles)s.map[t.y][t.x]=1;s.towerViews.set(b.id,s.createBuildingView(d,b));
         out.push({type,w:d.width,h:d.height,sprite:d.sprite,mode:d.renderMode,x:spot.x,y:spot.y});}
       s.events.emit('buildings:changed');return out;});
-    assert.deepEqual(placed.map(p=>[p.type,p.w,p.h]),[['house',2,2],['builder_workshop',3,3],['farmhouse',3,3],['bakery',3,2],['iron_mine',3,3],['barracks',3,3],['marketplace',3,3],['wheelwright_workshop',3,3]]);
+    assert.deepEqual(placed.map(p=>[p.type,p.w,p.h]),[['house',2,2],['builder_workshop',3,3],['farmhouse',4,4],['bakery',3,2],['iron_mine',3,3],['barracks',4,5],['marketplace',4,4],['wheelwright_workshop',3,3]]);/* footprints as in src/data/objects: Farmhouse 4 × 4, Barracks 4 × 5 and Marketplace 4 × 4 grew after this smoke was written */
     assert.ok(placed.every(p=>p.mode==='sprite'&&/\.v\d\.png$/.test(p.sprite)),'every one uses its approved sprite');
     await page.waitForFunction(types=>{const s=window.__game.registry.get('application').scene;return types.every(t=>s.textures.exists(s.assets.key(t)));},placed.map(p=>p.type),{timeout:20000});
     if(process.env.SMOKE_SHOTS){await page.evaluate(p=>{const s=window.__game.registry.get('application').scene,xs=p.map(b=>b.x),ys=p.map(b=>b.y),cx=(Math.min(...xs)+Math.max(...xs))/2+1,cy=(Math.min(...ys)+Math.max(...ys))/2+1;if(s.worldCamera)s.worldCamera.following=false;s.cameras.main.setZoom(.8);s.cameras.main.centerOn(s.map.length*32+(cx-cy)*32,128+(cx+cy)*16);},placed);

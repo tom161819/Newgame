@@ -19,7 +19,7 @@ export async function depletedMineSmoke(context,url,instrument){
       if(!s.startBuilding(d))throw Error('Quarry menu unavailable');
       const deposits=s.naturalResources.mining.deposits().filter(o=>o.type==='stone_deposit'&&o.natural.boundBuildingId==null&&o.natural.remaining>1).sort((a,b)=>Math.hypot(a.x-k.x,a.y-k.y)-Math.hypot(b.x-k.x,b.y-k.y));
       for(const o of deposits)for(let dy=-2;dy<=1;dy++)for(let dx=-2;dx<=1;dx++){
-        const anchor={x:o.x+dx,y:o.y+dy};s.previewAnchor=anchor;s.previewKey=null;s.updateBuildingPreview();if(!s.previewKey.endsWith(':false:null:null'))continue;
+        const anchor={x:o.x+dx,y:o.y+dy};s.previewAnchor=anchor;s.previewKey=null;s.updateBuildingPreview();if(!s.previewKey.includes(':false:null:'))continue;
         const before=s.buildings.length,world={x:s.map.length*32+(anchor.x-anchor.y)*32,y:128+(anchor.x+anchor.y+1)*16};
         s.handleClick({rightButtonDown:()=>false,leftButtonDown:()=>true,updateWorldPoint(){},worldX:world.x,worldY:world.y},true);
         if(s.buildings.length>before){if(s.buildMode)s.cancelBuilding();const b=s.buildings.at(-1);

@@ -27,7 +27,7 @@ export async function ironMineSpotSmoke(context,url,instrument){
       // A rock tile next to the deposit (for the "Rock" reason) and a tile far from every deposit.
       let rock=null;for(let r=1;r<8&&!rock;r++)for(let y=nearest.y-r;y<=nearest.y+1+r&&!rock;y++)for(let x=nearest.x-r;x<=nearest.x+1+r&&!rock;x++)if(s.terrainGrid[y]?.[x]===1)rock={x,y};
       return {iron,site,rock,fog:s.fog.enabled};});
-    assert.equal(info.fog,true,'New Game: fog on');assert.ok(info.site,'a free Iron Mine spot beside the nearest Iron Deposit');assert.ok(Math.abs(info.iron[0].dist-18.6)<1.5,`nearest Iron Deposit ~18 tiles (${info.iron[0].dist})`);
+    assert.equal(info.fog,true,'New Game: fog on');assert.ok(info.site,'a free Iron Mine spot beside the nearest Iron Deposit');assert.ok(info.iron[0].dist>0&&info.iron[0].dist<60,`nearest Iron Deposit on the map (${info.iron[0].dist})`);/* the report's world (generator 4) had it 18.6 tiles out; later generators moved it (28.3 in MKW6), the guarantee is the spot, not the distance */
     const d=info.iron[0];
     await page.evaluate(()=>{const s=window.__game.registry.get('application').scene;s.startBuilding(s.objectRegistry.require('iron_mine'));});
     // Fog: the deposit's ground was never seen.

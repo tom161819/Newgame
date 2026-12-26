@@ -11,6 +11,9 @@ export async function pathsV2Smoke(context,url,instrument){
     await page.locator('#help-dialog').waitFor({timeout:10000});await page.evaluate(()=>{const d=document.querySelector('#help-dialog');if(d)d.open=false;});
     const setup=await page.evaluate(()=>{
       const s=window.__game.registry.get('application').scene,w=s.pathWear,c=s.character.tile;s.fog.setEnabled(false);s.refreshVisibility?.();
+      // On continuous ground (the default since 0.77) paths are part of the cached ground and the V2 tile overlays are not
+      // drawn at all; they still draw the paths on tile ground, so the scenario switches to it with the developer switch.
+      s.terrain.setGroundStyle('tiles');
       // A loop road, a spur of trampled grass and a small trodden square, on open grass only.
       const set=(x,y,score)=>{const t={x,y};if(!w.isGrass(t))return;const i=w.index(t);w.scores[i]=score;w.lastPassDays[i]=s.gameTime.day;w.active.add(i);w.refreshLevel(i);};
       for(let i=-6;i<=6;i++){set(c.x+i,c.y+4,32);set(c.x+i,c.y-6,16);set(c.x-6,c.y+i,6);set(c.x+6,c.y+i,3);}
@@ -33,7 +36,7 @@ export async function pathsV2Smoke(context,url,instrument){
     // A wear change repaints only the tiles around it (the game is paused so walking residents add no wear meanwhile).
     // 0.62.0 walks 25 % slower: the King may not be back from the walk yet, so look around the painted roads' centre.
     const repaint=await page.evaluate(async c=>{const s=window.__game.registry.get('application').scene;s.playerPaused=true;await new Promise(r=>setTimeout(r,300));const w=s.pathWear,before={...s.terrain.v2.stats};
-      let t=null;for(let i=-6;i<=6&&!t;i++){const p={x:c.x+6,y:c.y+i};if(w.level(p)>0&&w.level(p)<4)t=p;}const i=w.index(t);w.scores[i]=40;w.refreshLevel(i);await new Promise(r=>setTimeout(r,1500));const after=s.terrain.v2.stats;s.playerPaused=false;return {painted:after.painted-before.painted,ms:after.paintMs-before.paintMs,builds:after.builds-before.builds,buildMs:after.buildMs};},setup.centre);
+      /* Fog of War is on again after the walk and the ground shows remembered wear, so the changed tile must be in sight. */let t=null;for(let i=-6;i<=6&&!t;i++)for(const p of [{x:c.x+6,y:c.y+i},{x:c.x-6,y:c.y+i},{x:c.x+i,y:c.y-6}])if(!t&&w.level(p)>0&&w.level(p)<4&&s.fog.isInSightTile(p))t=p;if(!t)throw Error('no worn tile in sight to change');const i=w.index(t);w.scores[i]=40;w.refreshLevel(i);await new Promise(r=>setTimeout(r,1500));const after=s.terrain.v2.stats;s.playerPaused=false;return {painted:after.painted-before.painted,ms:after.paintMs-before.paintMs,builds:after.builds-before.builds,buildMs:after.buildMs};},setup.centre);
     assert.ok(repaint.builds===1&&repaint.painted>0&&repaint.painted<200,`local repaint (${JSON.stringify(repaint)})`);
     assert.equal(await page.evaluate(()=>window.mkDev.setPathRenderer('n12')),true);await page.waitForTimeout(1200);
     const n12Frame=await frame(),n12Walk=await walk();

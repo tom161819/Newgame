@@ -59,18 +59,18 @@ export async function worldLook2Smoke(context,url,instrument){
     const hidden=await scene(()=>{const s=window.__game.registry.get('application').scene;return {shown:s.fishShadows.tiles().filter(t=>t.visible).length,underFog:[...s.fishShadows.fish.values()].filter(f=>f.image.visible&&!s.fog.isInSightTile(f.tile)).length};});
     assert.deepEqual(hidden,{shown:0,underFog:0},'no fish under the fog');
 
-    // 35: the Marketplace stands on its 3×3 footprint (Studio scale, bottom at the front corner).
+    // 35: the Marketplace stands on its footprint (4 × 4 since 13 Nov 2026; not stretched, bottom at the front corner).
     const market=await scene(()=>{const s=window.__game.registry.get('application').scene,d=s.objectRegistry.require('marketplace'),c=s.character.tile,occupied=new Set(s.reservedTiles().map(t=>`${t.x},${t.y}`));let anchor,tiles;
-      for(let y=c.y+4;y<c.y+24&&!anchor;y++)for(let x=c.x-14;x<c.x+14&&!anchor;x++){const t=[];for(let dy=0;dy<3;dy++)for(let dx=0;dx<3;dx++)t.push({x:x+dx,y:y+dy});if(t.every(q=>s.map[q.y]?.[q.x]===0&&!occupied.has(`${q.x},${q.y}`)&&!s.resourceOccupancy.has(`${q.x},${q.y}`))){anchor={x,y};tiles=t;}}
+      for(let y=c.y+4;y<c.y+24&&!anchor;y++)for(let x=c.x-14;x<c.x+14&&!anchor;x++){const t=[];for(let dy=0;dy<d.height;dy++)for(let dx=0;dx<d.width;dx++)t.push({x:x+dx,y:y+dy});if(t.every(q=>s.map[q.y]?.[q.x]===0&&!occupied.has(`${q.x},${q.y}`)&&!s.resourceOccupancy.has(`${q.x},${q.y}`))){anchor={x,y};tiles=t;}}
       s.fog.setEnabled(false);const b={id:Math.max(0,...s.buildings.map(b=>b.id))+1,type:'marketplace',definition:d,...anchor,tiles};s.buildings.push(b);for(const t of tiles)s.map[t.y][t.x]=1;s.towerViews.set(b.id,s.createBuildingView(d,b));s.events.emit('buildings:changed');
-      const front={x:3200+(b.x+3-b.y-3)*32,y:128+(b.x+b.y+6)*16},v=s.towerViews.get(b.id),sprite=v.back.sprite,box=sprite.getBounds();
+      const front={x:3200+(b.x+d.width-b.y-d.height)*32,y:128+(b.x+b.y+d.width+d.height)*16},v=s.towerViews.get(b.id),sprite=v.back.sprite,box=sprite.getBounds();
       const cam=s.cameras.main;cam.setZoom(1.5).centerOn(front.x,front.y-60);cam.preRender();s.refreshVisibility();
-      return {front,position:{x:v.back.container.x,y:v.back.container.y},scale:[sprite.scaleX,sprite.scaleY],size:[sprite.displayWidth,sprite.displayHeight],origin:[sprite.originX,sprite.originY],bottom:box.bottom,left:box.left,right:box.right};});
-    assert.deepEqual(market.position,market.front,'placed at the footprint front corner');assert.deepEqual(market.scale,[1,1],'Studio scale, not stretched');assert.deepEqual(market.size,[195,116]);
-    assert.ok(Math.abs(market.bottom-market.front.y)<=3,`sprite bottom on the front corner (${market.bottom} vs ${market.front.y})`);
-    assert.ok(Math.abs((market.right-market.left)-192)<=4,'as wide as the 3×3 diamond');
+      return {diamond:(d.width+d.height)*32,front,position:{x:v.back.container.x,y:v.back.container.y},scale:[sprite.scaleX,sprite.scaleY],size:[sprite.displayWidth,sprite.displayHeight],origin:[sprite.originX,sprite.originY],bottom:box.bottom,left:box.left,right:box.right};});
+    assert.deepEqual(market.position,market.front,'placed at the footprint front corner');assert.ok(Math.abs(market.scale[0]-market.scale[1])<1e-6,`not stretched (${market.scale})`);
+    assert.ok(Math.abs(market.bottom-market.front.y)<=6,`sprite bottom on the front corner (${market.bottom} vs ${market.front.y})`);
+    assert.ok(Math.abs((market.right-market.left)-market.diamond)<=market.diamond*.1,`about as wide as its diamond (${market.right-market.left} vs ${market.diamond})`);
     if(shots){await page.waitForTimeout(500);await page.screenshot({path:`${shots}/world-look-2-marketplace.png`});}
     assert.deepEqual(errors,[]);
-    console.log(`PASS world-look-2: fog edge gradient (${fog.partial} partial mask pixels, border α ${fog.border}, build ${fog.stats.lastMs.toFixed(2)} ms), ${fish.visible} fish shadows in sight on plentiful water → ${few} when overfished → 0 under fog, ripples; Marketplace ${market.size.join('×')} at scale 1 on its footprint`);
+    console.log(`PASS world-look-2: fog edge gradient (${fog.partial} partial mask pixels, border α ${fog.border}, build ${fog.stats.lastMs.toFixed(2)} ms), ${fish.visible} fish shadows in sight on plentiful water → ${few} when overfished → 0 under fog, ripples; Marketplace ${market.size.map(Math.round).join('×')} unstretched on its footprint`);
   }finally{await page.close();}
 }

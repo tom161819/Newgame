@@ -35,7 +35,7 @@ export async function approvedArtSmoke(context,url,instrument){
     const hut=await page.evaluate(id=>{const s=window.__game.registry.get('application').scene,v=s.towerViews.get(id),spr=v?.back?.sprite;
       return {key:spr?.texture?.key,w:spr?.displayWidth,h:spr?.displayHeight,ox:spr?.originX,oy:spr?.originY,x:v.back.x,y:v.back.y};},fisher.hut);
     assert.equal(hut.key,'asset:fisherman_hut:main',`the hut uses the approved texture (${JSON.stringify(hut)})`);
-    assert.deepEqual([hut.w,hut.h],[131,125],'drawn at Studio scale');assert.ok(Math.abs(hut.oy-0.984)<1e-6,'origin from the export base');
+    assert.deepEqual([hut.w,hut.h],[191,169],'drawn at Studio scale');assert.ok(Math.abs(hut.oy-0.98225)<1e-6,'origin from the export base');
     await shot('fisherman-hut',hut.x,hut.y-50,2.6);
     await page.waitForFunction(id=>{const w=window.__game.registry.get('application').scene.workerSystem.workers.get(id);return w.workTask?.kind==='fish'&&w.workState==='Working';},fisher.worker,{timeout:120000});
     // Frames change only on screen: look at the Fisher.

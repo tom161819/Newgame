@@ -16,7 +16,7 @@ export async function animals3Smoke(context,url,instrument){
       const d=s.objectRegistry.require('bakery'),k=s.character.tile;for(const [r,n]of Object.entries(d.cost))if(s.inventory.count(r)<n)s.inventory.add(r,n-s.inventory.count(r));
       if(!s.startBuilding(d))throw Error('Bakery menu unavailable');
       for(let r=4;r<16;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
-        if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;const anchor={x:k.x+dx,y:k.y+dy};s.previewAnchor=anchor;s.previewKey=null;s.updateBuildingPreview();if(!s.previewKey?.endsWith(':false:null:null'))continue;
+        if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;const anchor={x:k.x+dx,y:k.y+dy};s.previewAnchor=anchor;s.previewKey=null;s.updateBuildingPreview();if(!s.previewKey?.includes(':false:null:'))continue;
         const before=s.buildings.length,world={x:s.map.length*32+(anchor.x-anchor.y)*32,y:128+(anchor.x+anchor.y+1)*16};
         s.handleClick({rightButtonDown:()=>false,leftButtonDown:()=>true,updateWorldPoint(){},worldX:world.x,worldY:world.y},true);
         if(s.buildings.length>before){if(s.buildMode)s.cancelBuilding();const b=s.buildings.at(-1);

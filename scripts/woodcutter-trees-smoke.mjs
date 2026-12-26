@@ -19,7 +19,7 @@ export async function woodcutterTreesSmoke(context,url,instrument){
     const before=await page.evaluate(id=>{const s=window.__game.registry.get('application').scene,b=s.buildings.find(b=>b.id===id),m=s.constructionSystem.materials;
       if(b.materialSupply){for(const r of [...s.foodStorage.reservations.values()])if(r.siteId===b.id)s.foodStorage.release(r.id);const loc=s.foodStorage.locations.get(m.owner(b.id));loc.stock={...b.materialSupply.required};}b.construction.workDone=b.construction.requiredWork;b.construction.contributions={king:b.construction.requiredWork};s.constructionSystem.finish(b);
       for(const w of s.workplaceSystem.employees(b))s.workplaceSystem.remove(w);
-      const n=s.naturalResources,trees=[...n.byId.values()].filter(t=>t.definition.tree);let felled=0;for(const t of trees)if(t.natural.stage>=2){t.natural.stage=2;t.natural.growthDays=0;t.natural.workDone=0;t.natural.growthCheckpoint=n.growthClock;n.refreshMap(t);n.view(t)?.setNaturalState?.(t);felled++;}
+      const n=s.naturalResources,trees=[...n.byId.values()].filter(t=>t.definition.tree);let felled=0;for(const t of trees)if(t.natural.stage>=2){n.setGrand(t,false);t.natural.stage=2;t.natural.growthDays=0;t.natural.workDone=0;t.natural.growthCheckpoint=n.growthClock;n.refreshMap(t);n.view(t)?.setNaturalState?.(t);felled++;}
       s.employment.request();return {felled,young:n.forestry.trees(b).filter(t=>t.natural.stage===2).length,idle:s.workerSystem.liveSubjects().filter(w=>w.profession==='idle').length};},hut.id);
     assert.ok(before.felled>0&&before.young>0,`the hut had a forest (${JSON.stringify(before)})`);
     // A few seconds of game time: the notice lasts, automatic employment runs (with Unemployed residents around).

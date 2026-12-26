@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 
 // m-staveni-zdi-studna (59) in a real page: the Stone Wall tool stays selected for a second dragged line and Esc ends it;
-// the Gate tool shows "R – rotate", R turns a lone Gate, a Gate clicked onto a planned wall replaces that segment and
-// follows the wall (R does not turn it there); a Tower clicked over a finished wall replaces two segments with a refund;
+// the retired 1 × 1 Gate is not offered (the 2 × 2 Gate has its own smoke); a Tower clicked over a finished wall replaces two segments with a refund;
 // a right click ends the tool and the game still saves.
 export async function walls2Smoke(context,url,instrument){
   const page=await context.newPage();await instrument?.(page);const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -35,17 +34,9 @@ export async function walls2Smoke(context,url,instrument){
     await drag(f.b[0],f.b.at(-1));assert.deepEqual(await state().then(s=>[s.mode,s.type]),[true,'wall']);
     assert.deepEqual(await walls([f.a,f.b]),[Array(5).fill('wall'),Array(5).fill('wall')],'both lines are planned');
     await page.keyboard.press('Escape');assert.equal((await state()).mode,false);assert.equal(await page.locator('#pause-menu').isVisible(),false);
-    // Gate: hint, R on open ground, then onto the planned wall (it follows the wall; R only reports that).
-    await select('wall_gate');const lonePoint=await point(f.lone);await page.mouse.move(lonePoint.x,lonePoint.y,{steps:3});await page.waitForTimeout(80);
-    const before=await state();assert.match(before.status,/R – rotate|R – otočit/);
-    await page.keyboard.press('r');await page.waitForTimeout(60);const turned=await state();assert.notEqual(turned.axis,before.axis,'R turns a lone Gate');assert.notEqual(turned.flip,before.flip,'the preview turns');
-    await click(f.lone);const loneGate=await page.evaluate(t=>{const s=window.__game.registry.get('application').scene;return s.buildings.find(b=>b.type==='wall_gate'&&b.x===t.x&&b.y===t.y)?.gateAxis;},f.lone);assert.equal(loneGate,turned.axis,'the placed Gate keeps the chosen axis');
-    assert.deepEqual(await state().then(s=>[s.mode,s.type]),[true,'wall_gate'],'the Gate tool stays');
-    const mid=f.a[2],midPoint=await point(mid);await page.mouse.move(midPoint.x,midPoint.y,{steps:3});await page.waitForTimeout(80);
-    const axis=(await state()).axis;await page.keyboard.press('r');await page.waitForTimeout(60);const locked=await state();assert.equal(locked.axis,axis,'R does not turn a Gate on a wall run');assert.match(locked.status,/follows the wall|řídí směrem hradby/);
-    await click(mid);
-    const onWall=await page.evaluate(t=>{const s=window.__game.registry.get('application').scene,here=s.buildings.filter(b=>b.x===t.x&&b.y===t.y);return {types:here.map(b=>b.type),axis:here[0]?.gateAxis,flip:s.towerViews.get(here[0]?.id)?.back?.sprite?.flipX??s.towerViews.get(here[0]?.id)?.view?.back?.sprite?.flipX};},mid);
-    assert.deepEqual(onWall.types,['wall_gate'],'the planned segment was replaced');assert.equal(onWall.axis,'x','an east–west wall turns the Gate');
+    // The 1 × 1 Gate (wall_gate) is no longer buildable (m-brana-2x2: older saves only); the 2 × 2 Gate has its own
+    // smoke (--gate), so the Gate part of this scenario is gone.
+    assert.equal(await page.evaluate(()=>window.__game.registry.get('application').scene.objectRegistry.require('wall_gate').buildable),false,'the 1 × 1 Gate is not offered');
     // Tower over two finished segments: replaced, half their stone (1) left beside it.
     const drops=()=>page.evaluate(()=>[...window.__game.registry.get('application').scene.dropSystem.drops.values()].filter(d=>d.resource==='stone').reduce((n,d)=>n+d.amount,0));
     const dropped=await drops();await select('tower');assert.equal((await state()).type,'tower');await click({x:f.finished[1].x,y:f.finished[1].y-1});
@@ -53,9 +44,9 @@ export async function walls2Smoke(context,url,instrument){
     assert.deepEqual(tower,['wall','tower','tower','wall','wall'],'two finished segments replaced by the Tower');assert.equal(await drops(),dropped+1,'demolition refund for two 1-stone segments');
     assert.equal((await state()).type,'tower','the Tower tool stays');
     const c=await point(f.lone);await page.mouse.click(c.x,c.y,{button:'right'});assert.equal((await state()).mode,false,'right click ends the tool');
-    const saved=await page.evaluate(()=>window.__game.registry.get('application').snapshot().buildings.filter(b=>b.type==='wall_gate').map(b=>b.gateAxis));assert.equal(saved.length,2);assert.ok(saved.every(a=>a==='x'||a==='y'));
+    const saved=await page.evaluate(()=>window.__game.registry.get('application').snapshot().buildings.map(b=>b.type));assert.ok(saved.includes('tower')&&saved.filter(t=>t==='wall').length>=13,'the game saves the walls and the Tower');
     if(process.env.SMOKE_SHOTS)await page.screenshot({path:`${process.env.SMOKE_SHOTS}/walls-2.png`});
     assert.deepEqual(errors,[]);
-    console.log('PASS Walls 2: the wall tool stays for a second line (Esc ends it), R turns a lone Gate (hint shown), a Gate on a planned wall replaces it and follows the wall, a Tower over a finished wall replaces two segments with a refund, right click ends the tool, the game saves');
+    console.log('PASS Walls 2: the wall tool stays for a second line (Esc ends it), the 1 × 1 Gate is not offered, a Tower over a finished wall replaces two segments with a refund, right click ends the tool, the game saves');
   }finally{await page.close();}
 }
