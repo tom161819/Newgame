@@ -27,15 +27,21 @@ export async function worldSmoke(context,url,instrument){
     assert.ok(world.startTrees>=25&&world.startStones>=10,`fair start: ${world.startTrees} trees and ${world.startStones} stones within 20 tiles`);
     assert.ok(world.bushes>100,'bushes');assert.equal(world.waterCell,2,'water blocks walking');
     assert.deepEqual(world.loaded,[4,4,4,4,4,4,4],'four tiles for each ground type');
-    // Look at the shore with Fog of War off: the deep-water tile is painted blue in the ground layer.
+    // Look at the shore with Fog of War off: the deep-water tile is painted as water in the ground layer. The owner's
+    // approved "Czech river" colours (art/ground, groundStyle.json) are a grey green, not blue: the water is muted and
+    // clearly unlike the grass painted in the same layer.
     const colour=await page.evaluate(async tile=>{
       const s=window.__game.registry.get('application').scene;s.fog.setEnabled(false);s.refreshVisibility?.();if(s.worldCamera)s.worldCamera.following=false;
       const p={x:(100*64/2)+(tile.x-tile.y)*32,y:128+(tile.x+tile.y+1)*16};s.cameras.main.centerOn(p.x,p.y);
       await new Promise(r=>setTimeout(r,600));
       const chunk=s.terrain.chunkTexture(Math.floor(tile.x/10),Math.floor(tile.y/10)),canvas=s.textures.get(chunk.key).getSourceImage();
-      const [r,g,b]=canvas.getContext('2d').getImageData(Math.round(p.x-chunk.x),Math.round(p.y-chunk.y),1,1).data;return {r,g,b};
+      const [r,g,b]=canvas.getContext('2d').getImageData(Math.round(p.x-chunk.x),Math.round(p.y-chunk.y),1,1).data;
+      // A grass tile with grass all around it, from the same layer.
+      let grass=null;for(let y=40;y<60&&!grass;y++)for(let x=40;x<60&&!grass;x++)if([[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]].every(([dx,dy])=>s.groundGrid[y+dy][x+dx]===0))grass={x,y};
+      const q={x:(100*64/2)+(grass.x-grass.y)*32,y:128+(grass.x+grass.y+1)*16},other=s.terrain.chunkTexture(Math.floor(grass.x/10),Math.floor(grass.y/10)),[gr,gg,gb]=s.textures.get(other.key).getSourceImage().getContext('2d').getImageData(Math.round(q.x-other.x),Math.round(q.y-other.y),1,1).data;
+      return {r,g,b,grass:{r:gr,g:gg,b:gb}};
     },world.shore);
-    assert.ok(colour.b>colour.r+25,`deep water is blue (${JSON.stringify(colour)})`);
+    {const c=colour,g=c.grass,blue=v=>v.b-(v.r+v.g)/2;assert.ok(Math.max(c.r,c.g,c.b)-Math.min(c.r,c.g,c.b)<60&&blue(c)>blue(g)+25,`deep water is painted as water, unlike grass (${JSON.stringify(colour)})`);}
     if(process.env.SMOKE_SHOTS)await page.screenshot({path:`${process.env.SMOKE_SHOTS}/world-shore.png`});
     // A ford up close, and the cost of painting chunks with the new layers (zones, decals, reeds, ford stones) and without.
     const paint=await page.evaluate(async tile=>{
@@ -53,6 +59,6 @@ export async function worldSmoke(context,url,instrument){
     },world.firstBush);
     assert.ok(shown>0,'bush sprites are drawn near a bush');
     if(process.env.SMOKE_SHOTS)await page.screenshot({path:`${process.env.SMOKE_SHOTS}/world-bushes.png`});
-    console.log(`PASS #100 world (generator 2): river with ${world.counts[5]} ford tiles, varied banks, ${world.reeds} reeds, grass zones, lake, desert and ${world.bushes} bushes; water blocks walking, ground tiles loaded, water drawn blue, bush sprites shown`);
+    console.log(`PASS #100 world (generator 2): river with ${world.counts[5]} ford tiles, varied banks, ${world.reeds} reeds, grass zones, lake, desert and ${world.bushes} bushes; water blocks walking, ground tiles loaded, water drawn as water (unlike grass), bush sprites shown`);
   }finally{await page.close();}
 }
