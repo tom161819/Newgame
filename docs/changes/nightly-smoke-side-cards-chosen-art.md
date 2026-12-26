@@ -19,7 +19,7 @@ None. SAVE_VERSION unchanged.
 ## Notes for the next agent
 - With `--keep-going`, a scenario on its own page can still fail after an earlier failure (`decorations`, `porch`, `storage-window` and `ui-theme` did, with a click timeout). Run a failed scenario alone before you read its error.
 - Still failing alone, not yet analysed:
-  - `--ui-theme`: the click on `[data-building-category="housing"]` times out, "element is outside of the viewport" (`ui-theme-smoke.mjs:23`). Check whether the category row really leaves the screen in that style and size: it could be a game layout fault, not a stale smoke.
+  - `--ui-theme`: **a game fault, not a stale smoke.** In the "Stone castle" style (buildings bar on top) the Buildings menu opens 540 px left of the window: at 1440 × 1000 `#buildings-panel` lies at x −540 … 900, so the All / Defense / Housing / Food categories cannot be reached and the click on `[data-building-category="housing"]` times out ("element is outside of the viewport"). The other five styles are fine. Start at `art/ui/ui-theme.css` lines 82–84 and `src/style.css` line 1148 (`html[data-ui-buildings-bar="top"]`). It is plan task `m-ui-stone-castle-nabidka`; the smoke stays as it is and goes green with the fix.
   - `--walk`: "standing villagers show the idle column" (`walk-smoke.mjs:20`).
   - `--ui-fixes-076`: "the storage step shows its bubble" (`ui-fixes-076-smoke.mjs:29`); it uses a step of the old tutorial, replaced by the start guide (see `nightly-smoke-start-guide-world-paths.md`).
   - `--castle-art`: "main and front layers", the Castle has no front layer (`front: null`, sprite `asset:castle:art-l1`, `castle-art-smoke.mjs:16`).
