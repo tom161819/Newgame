@@ -5,6 +5,11 @@ Ongoing development belongs in Unreleased and is not shown in the player-facing 
 
 ## [Unreleased]
 
+## [0.151.3] - 2026-12-27
+<!-- version: {"title":"Stone castle: Buildings menu in the window","type":"fix","reconstructed":false,"saveVersion":67} -->
+### Fixed
+- Stone castle interface style: the Buildings menu opens inside the window again (it opened shifted off the left edge, so the categories could not be reached). The Buildings / Army / Mark to clear bar sits centred under the top bar and no longer covers the Kingdom overview row.
+
 ## [0.151.2] - 2026-11-22
 <!-- version: {"title":"Wiki pages for the story","type":"feature","reconstructed":false,"saveVersion":67} -->
 ### Added
