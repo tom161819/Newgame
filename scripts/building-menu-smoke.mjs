@@ -18,6 +18,8 @@ async function horizontalStripSmoke(page){
   await page.waitForFunction(()=>document.querySelector('#building-options').scrollLeft>0);
   assert.equal(await page.evaluate(()=>window.__game.registry.get('application').scene.cameras.main.zoom),zoom,'the wheel over the strip does not zoom the map');
   await page.locator('#building-options [data-building-id]').first().focus();await page.keyboard.press('End');await frames(page);
+  // The strip scrolls the focused card into view; on a slow machine that takes more than two frames.
+  await page.waitForFunction(()=>{const list=document.querySelector('#building-options'),box=list.getBoundingClientRect(),rect=document.activeElement.getBoundingClientRect();return rect.left>=box.left-1&&rect.right<=box.right+1;},null,{timeout:5000}).catch(()=>{});
   const last=await page.evaluate(()=>{const list=document.querySelector('#building-options'),buttons=[...list.querySelectorAll('[data-building-id]')],box=list.getBoundingClientRect(),rect=document.activeElement.getBoundingClientRect();return {focused:document.activeElement===buttons.at(-1),visible:rect.left>=box.left-1&&rect.right<=box.right+1};});
   assert.deepEqual(last,{focused:true,visible:true});await page.keyboard.press('ArrowLeft');assert.equal(await page.evaluate(()=>{const b=[...document.querySelectorAll('#building-options [data-building-id]')];return document.activeElement===b.at(-2);}),true);
   await page.keyboard.press('Home');assert.equal(await page.evaluate(()=>document.activeElement===document.querySelector('#building-options [data-building-id]')),true);
