@@ -13,7 +13,7 @@ export async function uiFixes076Smoke(context,url,instrument){
   const rect=sel=>page.evaluate(sel=>{const e=document.querySelector(sel);if(!e||e.hidden||!e.getClientRects().length)return null;const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom};},sel);
   let saved=null;
   try{
-    await page.goto(url);saved=await page.evaluate(()=>Object.fromEntries(['newgame.language','newgame.tutorial','newgame.tipsSeen','newgame.tutorial.speedSeen','newgame.tips'].map(k=>[k,localStorage.getItem(k)])));await page.evaluate(()=>{localStorage.setItem('newgame.language','cs');localStorage.removeItem('newgame.tutorial');localStorage.removeItem('newgame.tipsSeen');localStorage.removeItem('newgame.tutorial.speedSeen');});await page.reload();
+    await page.goto(url);saved=await page.evaluate(()=>Object.fromEntries(['newgame.language','newgame.tutorial','newgame.tipsSeen','newgame.tutorial.speedSeen','newgame.tips','newgame.guide.intro'].map(k=>[k,localStorage.getItem(k)])));await page.evaluate(()=>{localStorage.setItem('newgame.language','cs');localStorage.removeItem('newgame.tutorial');localStorage.removeItem('newgame.tipsSeen');localStorage.removeItem('newgame.tutorial.speedSeen');localStorage.removeItem('newgame.guide.intro');});await page.reload();
     await page.locator('#new-game:not([disabled])').click();await page.locator('#setup-world-code').fill('MKW6-1555155555555555-9H2936D1');await page.locator('#start-game').click();
     await page.waitForFunction(()=>window.__game?.registry.get('application').scene?.tutorial);
     await page.locator('#help-dialog').waitFor({timeout:10000}).catch(()=>{});await page.evaluate(()=>{const d=document.querySelector('#help-dialog');if(d)d.open=false;});
@@ -21,15 +21,18 @@ export async function uiFixes076Smoke(context,url,instrument){
     assert.equal((await page.locator('#hud-details-toggle').textContent()).trim(),'Více');
     // Point 12: the stores counter says Materiál and explains what it counts.
     const store=page.locator('.storage-capacity');if(await store.count()){assert.match(await store.textContent(),/^Materiál/);assert.match(await store.getAttribute('title'),/Jídlo se sem nepočítá/);}
-    // Point 4, shot 04: the "Storage and workshop" step with the Build menu open on Logistics.
+    // Point 4, shot 04: a guide step with the Build menu open on Logistics. Until 15 Nov 2026 this was step 15 of the
+    // arrow tutorial ("Storage and workshop"); the start guide that replaced it has two steps, and the second one
+    // (the Getting started panel, `tasks`) is the one that stays on screen while the player opens the Build menu.
     // The harness starts games with the tutorial switched off; this check needs it on.
-    await page.evaluate(s=>{localStorage.setItem('newgame.tutorial','on');const g=eval(s),t=g.tutorial;for(const step of t.progress().steps)if(step.id!=='storage'&&step.id!=='speed')t.skipped.add(step.id);t.active=true;t.update(true);},S);
+    await page.evaluate(s=>{localStorage.setItem('newgame.tutorial','on');const g=eval(s),t=g.tutorial;for(const step of t.progress().steps)if(step.id!=='tasks')t.skipped.add(step.id);t.active=true;t.update(true);},S);
+    assert.equal(await page.evaluate(s=>eval(s).tutorial.progress().current?.id??null,S),'tasks');
     await page.locator('#buildings-tab').click();await page.locator('#buildings-panel:not([hidden])').waitFor();
     await page.locator('[data-building-category="logistics"]').click();await page.evaluate(s=>eval(s).tutorial.update(true),S);await page.waitForTimeout(200);
-    let bubble=await rect('#tutorial-bubble');assert.ok(bubble,'the storage step shows its bubble');
-    assert.ok(!ov(bubble,await rect('#buildings-panel')),`step 15 bubble over the Build menu ${JSON.stringify(bubble)}`);
-    assert.ok(!ov(bubble,await rect('[data-building-category="infrastructure"]')),'step 15 bubble over Infrastructure');
-    assert.ok(!ov(await rect('#tutorial-arrow'),await rect('[data-building-category="infrastructure"]')),'the arrow leaves Infrastructure free');
+    let bubble=await rect('#tutorial-bubble');assert.ok(bubble,'the Getting started step shows its bubble');
+    assert.ok(!ov(bubble,await rect('#buildings-panel')),`guide bubble over the Build menu ${JSON.stringify(bubble)}`);
+    assert.ok(!ov(bubble,await rect('[data-building-category="infrastructure"]')),'guide bubble over Infrastructure');
+    assert.ok(!ov(await rect('#tutorial-arrow'),await rect('#buildings-panel')),'the arrow leaves the Build menu free');
     await shot('04-storage-step');
     // Point 4, shot 05: the rats tip with the Build menu open on Housing.
     await page.locator('[data-building-category="housing"]').click();

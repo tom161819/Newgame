@@ -1,33 +1,31 @@
 import assert from 'node:assert/strict';
 
-// The approved castle with a bergfried (castle-keep v1) in a real page: the start castle draws the Studio sprite with a
-// front battlement layer and five lights (two gate torches with flames, three window glows without), and the King who
-// climbs up stands on the keep platform, behind the front layer. Screenshot: SMOKE_SHOTS/castle-keep.png.
+// m-hrad-urovne (0.137.0, owner 15 Nov 2026): the Castle of a new game is level 1, the wooden hall. In a real page it
+// draws the approved level sprite (`art-l1`) on a 4 x 4 footprint, without the stone keep's front battlement layer and
+// its lights, and the King cannot climb it. The stone keep 3 x 3 with a platform (castle-keep v1) stays only for a
+// Castle of an older save without a level, which a new game cannot make. Screenshot: SMOKE_SHOTS/castle-level-1.png.
 export async function castleArtSmoke(context,url,instrument){
   const page=await context.newPage();await instrument?.(page);
   try{
     await page.goto(url);await page.locator('#new-game:not([disabled])').click();await page.locator('#setup-world-code').fill('MKW6-1555155555555555-1');await page.locator('#start-game').click();
     await page.waitForFunction(()=>window.__game?.registry.get('application').scene?.towerViews);
     await page.locator('#help-dialog').waitFor({timeout:10000});await page.evaluate(()=>{const d=document.querySelector('#help-dialog');if(d)d.open=false;});
-    await page.waitForFunction(()=>{const s=window.__game.registry.get('application').scene;return s.textures.exists(s.assets.key('castle','front'));},null,{timeout:20000});
-    const view=await page.evaluate(()=>{const s=window.__game.registry.get('application').scene,c=s.buildings.find(b=>b.type==='castle'),v=s.towerViews.get(c.id);
-      return {sprite:v.back?.sprite?.texture?.key??null,front:v.front?.sprite?.texture?.key??null,frontDepth:v.front?.depth??v.front?.image?.depth,backDepth:v.back?.depth??v.back?.image?.depth,
-        lights:v.lights?.map(l=>[l.type,l.flameSize]),id:c.id};});
-    assert.ok(view.sprite&&view.front&&view.sprite!==view.front,`main and front layers: ${JSON.stringify(view)}`);
-    assert.ok(view.frontDepth>view.backDepth,'the battlements draw over the keep');
-    assert.deepEqual(view.lights,[['window',0],['window',0],['window',0],['torch',1],['torch',1]]);
-    // The King walks next to the castle and climbs up.
-    const top=await page.evaluate(async id=>{const s=window.__game.registry.get('application').scene;
-      const c=s.buildings.find(b=>b.id===id),ch=s.character;
-      const near=[];for(let y=c.y-1;y<=c.y+c.definition.height;y++)for(let x=c.x-1;x<=c.x+c.definition.width;x++){const inside=x>=c.x&&x<c.x+c.definition.width&&y>=c.y&&y<c.y+c.definition.height;if(!inside&&s.map[y]?.[x]===0)near.push({x,y});}
-      ch.command({kind:'enter',tower:c});return {near:near.length};},view.id);
-    assert.ok(top.near>0);
-    await page.waitForFunction(()=>{const s=window.__game.registry.get('application').scene;return s.character.state==='on_tower'||s.character.state==='ON_TOWER'||/platform/i.test(s.character.state);},null,{timeout:30000}).catch(()=>{});
-    const king=await page.evaluate(()=>{const s=window.__game.registry.get('application').scene,c=s.buildings.find(b=>b.type==='castle'),v=s.towerViews.get(c.id);return {state:s.character.state,y:s.player.y,x:s.player.x,depth:s.player.depth,front:v.front?.depth??v.front?.image?.depth,base:v.base,platform:c.definition.platform};});
-    assert.match(String(king.state),/tower/i,`the King is on the castle: ${JSON.stringify(king)}`);
-    assert.ok(Math.abs(king.y-(king.base.y+king.platform.y))<4,`the King stands on the keep platform: ${JSON.stringify(king)}`);
-    assert.ok(king.depth<king.front,'the front battlements cover the King');
-    if(process.env.SMOKE_SHOTS){await page.evaluate(()=>{const s=window.__game.registry.get('application').scene;s.cameras.main.setZoom(1.4);s.cameras.main.centerOn(s.player.x,s.player.y+60);});await page.waitForTimeout(700);await page.screenshot({path:`${process.env.SMOKE_SHOTS}/castle-keep.png`});}
-    console.log(`PASS Castle keep: approved sprite with a front battlement layer, 2 torches + 3 window glows, the King stands on the keep platform behind the battlements`);
+    await page.waitForFunction(()=>{const s=window.__game.registry.get('application').scene;return s.textures.exists(s.assets.key('castle','art-l1'));},null,{timeout:20000});
+    const view=await page.evaluate(()=>{const s=window.__game.registry.get('application').scene,c=s.buildings.find(b=>b.type==='castle'),v=s.towerViews.get(c.id),d=c.definition;
+      return {level:c.level,sprite:v.back?.sprite?.texture?.key??null,expected:s.assets.key('castle','art-l1'),front:v.front?.sprite?.texture?.key??null,width:d.width,height:d.height,
+        interactions:[...(d.interactions??[])],lights:(d.lights??[]).length,platform:d.platform??null,id:c.id};});
+    assert.equal(view.level,1,`the start Castle is level 1: ${JSON.stringify(view)}`);
+    assert.equal(view.sprite,view.expected,`the level 1 sprite: ${JSON.stringify(view)}`);
+    assert.equal(view.front,null,'a levelled Castle has no front battlement layer');
+    assert.deepEqual([view.width,view.height],[4,4],'level 1 stands on 4 x 4 tiles');
+    assert.deepEqual(view.interactions,[],'the King cannot climb the wooden hall');
+    assert.equal(view.lights,0);assert.equal(view.platform,null);
+    // An "enter" command changes nothing: the King stays on the ground.
+    await page.evaluate(id=>{const s=window.__game.registry.get('application').scene;s.character.command({kind:'enter',tower:s.buildings.find(b=>b.id===id)});},view.id);
+    await page.waitForTimeout(1500);
+    const state=await page.evaluate(()=>String(window.__game.registry.get('application').scene.character.state));
+    assert.doesNotMatch(state,/tower|platform/i,`the King is not on the Castle (${state})`);
+    if(process.env.SMOKE_SHOTS){await page.evaluate(()=>{const s=window.__game.registry.get('application').scene;s.cameras.main.setZoom(1.4);s.cameras.main.centerOn(s.player.x,s.player.y);});await page.waitForTimeout(700);await page.screenshot({path:`${process.env.SMOKE_SHOTS}/castle-level-1.png`});}
+    console.log('PASS Castle level 1: approved level sprite on 4 x 4 tiles, no front layer or lights, the King stays on the ground');
   }finally{await page.close();}
 }
