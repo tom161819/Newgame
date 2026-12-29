@@ -5,6 +5,12 @@ Ongoing development belongs in Unreleased and is not shown in the player-facing 
 
 ## [Unreleased]
 
+## [0.151.3] - 2026-12-29
+<!-- version: {"title":"Buildings menu: Stone castle and keys","type":"fix","reconstructed":false,"saveVersion":67} -->
+### Fixed
+- Stone castle interface style: the Buildings menu opens inside the window again (it opened shifted off the left edge, so the categories could not be reached). The Buildings / Army / Mark to clear bar sits centred under the top bar and no longer covers the Kingdom overview row.
+- Buildings menu: End, Home and the arrow keys move between the buildings you can choose and skip locked cards (they stopped at the first locked card before).
+
 ## [0.151.2] - 2026-11-22
 <!-- version: {"title":"Wiki pages for the story","type":"feature","reconstructed":false,"saveVersion":67} -->
 ### Added

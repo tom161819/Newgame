@@ -17,10 +17,11 @@ async function horizontalStripSmoke(page){
   if(!(await scrollLeft()))await page.locator('#building-options').evaluate(l=>l.dispatchEvent(new WheelEvent('wheel',{deltaY:300,bubbles:true,cancelable:true})));
   await page.waitForFunction(()=>document.querySelector('#building-options').scrollLeft>0);
   assert.equal(await page.evaluate(()=>window.__game.registry.get('application').scene.cameras.main.zoom),zoom,'the wheel over the strip does not zoom the map');
-  await page.locator('#building-options [data-building-id]').first().focus();await page.keyboard.press('End');await frames(page);
-  const last=await page.evaluate(()=>{const list=document.querySelector('#building-options'),buttons=[...list.querySelectorAll('[data-building-id]')],box=list.getBoundingClientRect(),rect=document.activeElement.getBoundingClientRect();return {focused:document.activeElement===buttons.at(-1),visible:rect.left>=box.left-1&&rect.right<=box.right+1};});
-  assert.deepEqual(last,{focused:true,visible:true});await page.keyboard.press('ArrowLeft');assert.equal(await page.evaluate(()=>{const b=[...document.querySelectorAll('#building-options [data-building-id]')];return document.activeElement===b.at(-2);}),true);
-  await page.keyboard.press('Home');assert.equal(await page.evaluate(()=>document.activeElement===document.querySelector('#building-options [data-building-id]')),true);
+  // Keys move between the cards that can be chosen; a locked card is a disabled button and cannot take focus (0.151.4).
+  await page.locator('#building-options [data-building-id]:not(:disabled)').first().focus();await page.keyboard.press('End');await frames(page);
+  const last=await page.evaluate(()=>{const list=document.querySelector('#building-options'),buttons=[...list.querySelectorAll('[data-building-id]:not(:disabled)')],box=list.getBoundingClientRect(),rect=document.activeElement.getBoundingClientRect();return {focused:document.activeElement===buttons.at(-1),visible:rect.left>=box.left-1&&rect.right<=box.right+1};});
+  assert.deepEqual(last,{focused:true,visible:true});await page.keyboard.press('ArrowLeft');assert.equal(await page.evaluate(()=>{const b=[...document.querySelectorAll('#building-options [data-building-id]:not(:disabled)')];return document.activeElement===b.at(-2);}),true);
+  await page.keyboard.press('Home');assert.equal(await page.evaluate(()=>document.activeElement===document.querySelector('#building-options [data-building-id]:not(:disabled)')),true);
   await page.locator('#building-options').evaluate(e=>{e.scrollLeft=0;});assert.equal(await scrollLeft(),0);
 }
 async function mobileLastBuildingSmoke(page){
@@ -45,7 +46,8 @@ export async function buildingMenuSmoke(page){
     const tab=page.locator(`[data-building-category="${category}"]`);await tab.click();assert.equal(await tab.getAttribute('aria-pressed'),'true');
     assert.deepEqual(await page.locator('#building-options [data-building-id]').evaluateAll(buttons=>buttons.map(b=>b.dataset.buildingId)),menuOrder(definitions.filter(d=>category==='all'||d.category===category)).map(d=>d.id));
   }
-  await page.locator('[data-building-category="defense"]').click();await page.locator('#tower-choice').click();assert.equal(await page.evaluate(()=>window.__game.registry.get('application').scene.buildMode),true);
+  // Any building that can be chosen: after an earlier step changed the kingdom the Tower may be locked.
+  await page.locator('[data-building-category="defense"]').click();if(!await page.locator('#building-options [data-building-id]:not(:disabled)').count())await page.locator('[data-building-category="all"]').click();await page.locator('#building-options [data-building-id]:not(:disabled)').first().click();assert.equal(await page.evaluate(()=>window.__game.registry.get('application').scene.buildMode),true);
   await page.locator('#buildings-tab').click();await page.locator('[data-building-category="food"]').click();assert.equal(await page.evaluate(()=>window.__game.registry.get('application').scene.buildMode),false);
   const hasUnlocks=await page.evaluate(()=>!!window.__game.registry.get('application').scene.buildingUnlocks);
   if(hasUnlocks){
