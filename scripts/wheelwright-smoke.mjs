@@ -9,7 +9,7 @@ export async function wheelwrightSmoke(page){
   await page.evaluate(()=>{const s=window.__game.registry.get('application').scene;s.inventory.add('stone',12);s.inventory.add('wood',15);s.updateInventory();});
   const site=await placeBlueprint(page,'wheelwright_workshop');await supplyAndBuild(page,site);
   const ids=await page.evaluate(id=>{const s=window.__game.registry.get('application').scene,b=s.buildings.find(b=>b.id===id),[a,c,h]=s.workerSystem.liveSubjects().filter(w=>!w.arriving);s.employment?.setEnabled(false);
-    s.workplaceSystem.assign(b,a);s.workplaceSystem.assign(b,c);s.workerSystem.jobs.assign(h,'hauler');h.stoneCollection={enabled:false,radius:80};s.inventory.add('wood',10);s.inventory.add('iron',2);s.updateInventory();return{hauler:h.id,wheelwrights:[a.id,c.id].map(x=>s.workerSystem.workers.get(x).profession)};},site.id);
+    s.workplaceSystem.assign(b,a);s.workplaceSystem.assign(b,c);s.workerSystem.jobs.assign(h,'hauler');h.stoneCollection={enabled:false,radius:80};s.inventory.add('wood',10);s.inventory.add('iron',2);/* the 300 s of work span several game days: food and wages keep the residents from striking and leaving (0.123.0 rules) */s.inventory.add('apple',60);s.inventory.add('gold',100);s.updateInventory();return{hauler:h.id,wheelwrights:[a.id,c.id].map(x=>s.workerSystem.workers.get(x).profession)};},site.id);
   // tabulka-budov-1: the workshop has one seat, so the second resident is refused.
   assert.equal(ids.wheelwrights[0],'wheelwright');assert.notEqual(ids.wheelwrights[1],'wheelwright');
   // m-obchod-vylepseni: a Wheelbarrow takes 300 s now; the simulation is stepped ahead instead of waiting in real time.

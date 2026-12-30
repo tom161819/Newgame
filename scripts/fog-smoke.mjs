@@ -13,7 +13,7 @@ export async function explorationMenuSmoke(page){
   const sample=()=>page.evaluate(async seamPoint=>{await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     const s=window.__game.registry.get('application').scene,tile={x:95,y:95},cx=Math.floor(tile.x/10),cy=Math.floor(tile.y/10),texture=s.terrain.chunkTexture(cx,cy),point={x:3200+(tile.x-tile.y)*32,y:128+(tile.x+tile.y+1)*16};
     const pixel=Array.from(s.textures.get(texture.key).getContext().getImageData(point.x-texture.x,point.y-texture.y,1,1).data);
-    const c=s.cameras.main,screen=seamPoint.screen,seam=Array.from(s.game.canvas.getContext('2d').getImageData(screen.x,screen.y,1,1).data);
+    const c=s.cameras.main,screen=seamPoint.screen,/* 0.138.5: WebGL is the default, its canvas has no 2d context; Phaser's own pixel snapshot reads both renderers */seam=await new Promise(resolve=>s.game.renderer.snapshotPixel(screen.x,screen.y,p=>resolve([p.red,p.green,p.blue,p.alpha])));
     return {pixel,seam,seamStates:seamPoint.neighbors.map(tile=>s.fog.state(tile)),backgroundAlpha:c.backgroundColor.alpha,seen:s.fog.explored.reduce((a,b)=>a+b,0),state:s.fog.state(tile),display:s.fog.displayState(tile),memory:s.mapMemory.terrain.has(9595)};
   },seamPoint);
   const black=await sample();assert.deepEqual(black.seamStates,[0,0,0,0]);assert.deepEqual(black.pixel,[0,0,0,255]);assert.deepEqual(black.seam,[0,0,0,255],JSON.stringify(black));assert.equal(black.backgroundAlpha,255);assert.equal(black.state,0);assert.equal(black.memory,false);

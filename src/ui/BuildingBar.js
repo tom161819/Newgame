@@ -30,6 +30,8 @@ export class BuildingBar {
     // m-ui-stone-castle-nabidka: a buildings bar placed on top sits under the top bar, whatever its height (it wraps to
     // more rows in a narrow window); the CSS reads --top-bar-bottom.
     {const hud=document.querySelector('.inventory'),bar=this.tab.closest?.('.buildings-bar');if(hud?.getBoundingClientRect&&bar?.style?.setProperty&&globalThis.ResizeObserver){const place=()=>{const top=bar.offsetParent?.getBoundingClientRect().top??0;bar.style.setProperty('--top-bar-bottom',`${Math.round(hud.getBoundingClientRect().bottom-top)}px`);};const observer=new ResizeObserver(place);observer.observe(hud);this.controller.signal.addEventListener('abort',()=>observer.disconnect());place();}}
+    // m-minimapa-telefon-lista: the bar or the minimap changed size (window, wrapped rows, minimap size buttons).
+    {const bar=this.tab.closest?.('.buildings-bar'),map=document.querySelector('#minimap');if(bar?.getBoundingClientRect&&globalThis.ResizeObserver){const observer=new ResizeObserver(()=>this.updateLift());observer.observe(bar);if(map?.getBoundingClientRect)observer.observe(map);this.controller.signal.addEventListener('abort',()=>observer.disconnect());}}
     // A vertical wheel or trackpad gesture over the strip moves it sideways; the map never receives it.
     this.list.addEventListener('wheel',event=>{if(this.list.scrollWidth<=this.list.clientWidth+1||Math.abs(event.deltaX)>=Math.abs(event.deltaY))return;event.preventDefault();this.list.scrollLeft+=event.deltaY;},{...options,passive:false});
     this.list.addEventListener('keydown',event=>{const step={ArrowRight:1,ArrowLeft:-1,Home:-Infinity,End:Infinity}[event.key];const current=event.target.closest?.('[data-building-id]');if(!step||!current)return;const buttons=[...this.list.querySelectorAll('[data-building-id]:not(:disabled)')],index=buttons.indexOf(current),target=buttons[Math.max(0,Math.min(buttons.length-1,Number.isFinite(step)?index+step:step<0?0:buttons.length-1))];if(target&&target!==current){event.preventDefault();target.focus();target.closest('.building-option')?.scrollIntoView({block:'nearest',inline:'nearest'});}},options);
@@ -59,8 +61,10 @@ export class BuildingBar {
   }
   // m-prehled-kralovstvi-pozice: the open strip spans the window; the map's bottom items move up above it (--buildings-lift
   // on the map, read by the CSS of the camera chips and the corner stack); the Kingdom overview bar re-places itself.
+  // m-minimapa-telefon-lista: in a narrow window the closed bar reaches under the minimap's column; the bottom items move
+  // up above the bar as well (only the horizontal overlap decides, so the lift cannot switch itself off again).
   updateLift(){
-    const view=document.querySelector('.viewport');if(!view)return;const open=!this.panel.hidden,lift=open?bottomLift(fromDom(view.getBoundingClientRect()),fromDom(this.panel.getBoundingClientRect())):0,value=lift?`${lift}px`:'';
+    const view=document.querySelector('.viewport');if(!view)return;const open=!this.panel.hidden,bar=this.tab.closest?.('.buildings-bar')?.getBoundingClientRect?.(),map=document.querySelector('#minimap')?.getBoundingClientRect?.(),under=!open&&bar&&map&&map.width>0&&bar.right>map.left&&bar.left<map.right,lift=open?bottomLift(fromDom(view.getBoundingClientRect()),fromDom(this.panel.getBoundingClientRect())):under?bottomLift(fromDom(view.getBoundingClientRect()),fromDom(bar)):0,value=lift?`${lift}px`:'';
     if(view.style.getPropertyValue('--buildings-lift')!==value){if(value)view.style.setProperty('--buildings-lift',value);else view.style.removeProperty('--buildings-lift');}
     document.dispatchEvent(new CustomEvent('hud-layout'));
   }

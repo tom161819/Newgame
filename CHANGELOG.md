@@ -5,6 +5,11 @@ Ongoing development belongs in Unreleased and is not shown in the player-facing 
 
 ## [Unreleased]
 
+## [0.151.4] - 2026-12-30
+<!-- version: {"title":"Phone minimap above the Buildings bar","type":"fix","reconstructed":false,"saveVersion":67} -->
+### Fixed
+- Phone and narrow windows: the Buildings / Army / Mark to clear bar no longer lies over the minimap. The minimap, events and Notices move up above the bar, so a click on the minimap centres the camera again.
+
 ## [0.151.3] - 2026-12-29
 <!-- version: {"title":"Buildings menu: Stone castle and keys","type":"fix","reconstructed":false,"saveVersion":67} -->
 ### Fixed

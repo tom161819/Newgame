@@ -17,7 +17,8 @@ export async function pavementSmoke(page,{screenshot=null}={}){
   const drag=async(a,b)=>{const p=await screen(a),q=await screen(b);await page.mouse.move(p.x,p.y);await page.mouse.down();await page.mouse.move((p.x+q.x)/2,(p.y+q.y)/2,{steps:4});await page.mouse.move(q.x,q.y,{steps:4});await page.mouse.up();};
   const sites=()=>page.evaluate(()=>window.__game.registry.get('application').scene.buildings.filter(b=>b.type.startsWith('stone_pavement')).length);
   await page.locator('#buildings-tab').click();await page.locator('[data-building-category="infrastructure"]').click();await page.locator('#stone_pavement-choice').click();
-  await page.locator('#pavement-modes:not([hidden])').waitFor();assert.equal(await page.locator('[data-pavement-mode="line"]').getAttribute('aria-checked'),'true','Line is the default');
+  await page.locator('#pavement-modes:not([hidden])').waitFor();assert.equal(await page.locator('[data-pavement-mode="area"]').getAttribute('aria-checked'),'true','Area is the default (0.127.0)');
+  await page.locator('[data-pavement-mode="line"]').click();assert.equal(await page.locator('[data-pavement-mode="line"]').getAttribute('aria-checked'),'true','Line chosen in the mode bar');
   const stone=await page.evaluate(()=>window.__game.registry.get('application').scene.inventory.count('stone'));
   const road=[0,1,2,3,4,5].map(i=>({x:patch.x+i,y:patch.y}));await drag(road[0],road[5]);
   assert.equal(await sites(),6,'one line drag ordered six tiles');assert.match(await page.locator('#status').textContent(),/6/);

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { clickWorld,clickBuilding,supplyAndBuild } from './building-menu-smoke.mjs';
+import { MINERAL_DEPOSITS } from '../src/data/minerals.js';
 
 export async function mineralSmoke(page){
   const baseline=await page.evaluate(()=>{const app=window.__game.registry.get('application');app.scene.pauseManager.set('mineral-smoke',true);return app.snapshot();});
   const load=async state=>{await page.evaluate(async state=>{const app=window.__game.registry.get('application'),ready=app.onGameReady.bind(app);window.__mineralReady=false;app.onGameReady=s=>{ready(s);s.pauseManager.set('mineral-smoke',true);window.__mineralReady=true;app.onGameReady=ready;};await app.load(state);},state);await page.waitForFunction(()=>window.__mineralReady);};
-  assert.equal(baseline.resources.filter(r=>r.type==='stone_deposit').length,5);assert.equal(baseline.resources.filter(r=>r.type==='iron_deposit').length,4);
+  assert.equal(baseline.resources.filter(r=>r.type==='stone_deposit').length,5);/* velke-prirodni-objekty: one deposit of each family is a large 3 x 3 one; the fifth Stone Deposit is the start Quarry's */assert.equal(baseline.resources.filter(r=>r.type==='iron_deposit').length,MINERAL_DEPOSITS.iron_deposit.count);for(const type of ['stone_deposit_large','iron_deposit_large'])assert.equal(baseline.resources.filter(r=>r.type===type).length,MINERAL_DEPOSITS[type].count,type);
   for(const type of ['quarry','iron_mine']){
     await page.evaluate(type=>{const s=window.__game.registry.get('application').scene;for(const [id,n]of Object.entries(s.objectRegistry.require(type).cost))s.inventory.add(id,n);s.updateInventory();s.pauseManager.set('mineral-smoke',false);},type);
     await page.locator('#buildings-tab').click();await page.locator('[data-building-category="industry"]').click();await page.locator(`#${type}-choice`).click();
@@ -43,6 +44,6 @@ export async function mineralSmoke(page){
   const frozen=await page.evaluate(()=>{
     const s=window.__game.registry.get('application').scene,d=s.naturalResources.mining.deposits().find(d=>s.fog.sources.every(src=>Math.hypot(d.x+1-src.center.x,d.y+1-src.center.y)>src.radius+5)),key=`resource:${d.x},${d.y}`,view=s.naturalResources.view(d);s.fog.setEnabled(true);
     const remove=s.fog.registerSource('mineral-fixture',()=>({center:{x:d.x+1,y:d.y+1},radius:3}));s.cameras.main.centerOn(view.x,view.y-40).preRender();s.refreshVisibility();remove();s.refreshVisibility();const before=structuredClone(s.mapMemory.objects.get(key).visual);d.natural.remaining=0;view.setNaturalState(d);s.refreshVisibility();return{before,known:s.mapMemory.objects.get(key).visual,copy:s.memoryRenderer.views.get(key)?.view.getMemoryState(),actual:view.getMemoryState(),visible:view.visible};
-  });assert.deepEqual(frozen.before,{depleted:false});assert.deepEqual(frozen.known,frozen.before);assert.deepEqual(frozen.copy,frozen.before);assert.deepEqual(frozen.actual,{depleted:true});assert.equal(frozen.visible,false);
+  });/* approved nature art: the memory also keeps the last-seen picture (`look`, DepositView.getMemoryState) */assert.equal(frozen.before.depleted,false);assert.match(frozen.before.look,/-deposit-/);assert.deepEqual(Object.keys(frozen.before).sort(),['depleted','look']);assert.deepEqual(frozen.known,frozen.before);assert.deepEqual(frozen.copy,frozen.before);assert.equal(frozen.actual.depleted,true);assert.notEqual(frozen.actual.look,frozen.before.look);assert.deepEqual(Object.keys(frozen.actual).sort(),['depleted','look']);assert.equal(frozen.visible,false);
   await load(baseline);assert.deepEqual(await page.evaluate(()=>window.__game.registry.get('application').snapshot()),baseline);await page.evaluate(()=>window.__game.registry.get('application').scene.pauseManager.set('mineral-smoke',false));console.log('PASS native depleted mineral renderer stays frozen at its last-seen shape outside sight; no live quantity enters map memory');
 }

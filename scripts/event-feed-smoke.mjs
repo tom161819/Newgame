@@ -10,7 +10,10 @@ export async function eventFeedSmoke(page,{screenshot=null}={}){
     window.__feedSmoke.subscribed=s.activities.listeners.size>0;const feed=s.eventFeed;feed.onActivity({type:'buildingCompleted',actor:id,objectType:b.type,objectIds:[b.id]});feed.onActivity({type:'combatDamage',actor:-1,targetId:id,objectType:'worker',amount:1});s.eventFeed.push('feed-smoke:extra','Smoke check entry.');});
   const rows=page.locator('#event-feed .feed-entry');await rows.nth(2).waitFor();
   const texts=await rows.allTextContents();assert.ok(texts.some(t=>/is finished\./.test(t))&&texts.some(t=>/is under attack!/.test(t)),`events reach the feed ${JSON.stringify(texts)}`);assert.ok(await page.evaluate(()=>window.__feedSmoke.subscribed),'the feed listens to the activity bus');
-  const order=await page.evaluate(()=>[...document.querySelector('#corner-stack').children].filter(e=>!e.hidden).map(e=>e.id));assert.deepEqual(order,['royal-goals','notices-panel','event-feed','minimap'],'column order: royal tasks (E4) → notices → feed → minimap');
+  // Owner 15 Nov 2026: every new game starts the start guide, and the Royal tasks card stays hidden while the guide is on (RoyalGoalsPanel.render).
+  const column=()=>page.evaluate(()=>{window.__game.registry.get('application').scene.royalGoalsPanel.render(true);return[...document.querySelector('#corner-stack').children].filter(e=>!e.hidden).map(e=>e.id);}),guide=await page.evaluate(()=>{const s=window.__game.registry.get('application').scene;return window.__feedSmoke.guide=!!s.tutorial?.active;});
+  if(guide){assert.deepEqual(await column(),['notices-panel','event-feed','minimap'],'start guide on: no Royal tasks card, notices → feed → minimap');await page.evaluate(()=>{const t=window.__game.registry.get('application').scene.tutorial;t.active=false;t.hide();});}
+  const order=await column();assert.deepEqual(order,['royal-goals','notices-panel','event-feed','minimap'],'column order: royal tasks (E4) → notices → feed → minimap');
   const check=async label=>{const [notices,feed,map,game]=await Promise.all(['#notices-panel','#event-feed','#minimap','#game'].map(s=>page.locator(s).boundingBox()));
     for(const [a,b,n] of [[notices,map,'notices/minimap'],[feed,map,'feed/minimap'],[notices,feed,'notices/feed']])assert.ok(!overlap(a,b),`${label}: ${n} do not overlap ${JSON.stringify([a,b])}`);
     for(const box of [notices,feed,map])assert.ok(box.x>=game.x-1&&box.x+box.width<=game.x+game.width+1&&box.y>=game.y-1&&box.y+box.height<=game.y+game.height+1,`${label}: inside the map ${JSON.stringify([box,game])}`);};
@@ -18,6 +21,7 @@ export async function eventFeedSmoke(page,{screenshot=null}={}){
   const size=page.viewportSize();await page.setViewportSize({width:390,height:844});await page.waitForTimeout(300);await check('phone');
   // The phone minimap is smaller for real (no CSS scale), so a click still centres the camera on the right tile.
   const target={x:30,y:70},point=await page.evaluate(t=>{const r=document.querySelector('#minimap').getBoundingClientRect(),k=document.querySelector('#minimap canvas').offsetWidth/100,X=(t.x-50)*k,Y=(t.y-50)*k;return{x:r.left+r.width/2+(X-Y)/Math.SQRT2,y:r.top+r.height/2+(X+Y)/Math.SQRT2/2};},target);
+  assert.ok(await page.evaluate(p=>!!document.elementFromPoint(p.x,p.y)?.closest('#minimap'),point),`phone: the minimap is on top at the clicked spot ${JSON.stringify([point,await page.evaluate(p=>{const e=document.elementFromPoint(p.x,p.y),r=e.getBoundingClientRect(),m=document.querySelector('#minimap').getBoundingClientRect();return{covering:e.className||e.id,box:[r.x,r.y,r.width,r.height],minimap:[m.x,m.y,m.width,m.height]};},point)])}`);
   await page.mouse.click(point.x,point.y);
   const grid=await page.evaluate(()=>{const p=window.__game.registry.get('application').scene.worldCamera.panTarget,h=(p.x-3200)/32,v=(p.y-128)/16;return {x:(v+h)/2,y:(v-h)/2};});
   assert.ok(Math.abs(grid.x-target.x)<2&&Math.abs(grid.y-target.y)<2,`phone minimap click centres the camera ${JSON.stringify(grid)}`);
@@ -26,6 +30,6 @@ export async function eventFeedSmoke(page,{screenshot=null}={}){
   const count=await rows.count();await page.waitForTimeout(500);assert.equal(await rows.count(),count,'paused: entries stay');
   await page.evaluate(()=>{const s=window.__game.registry.get('application').scene;s.pauseManager.set('feed-smoke',false);for(const e of s.eventFeed.entries)e.expireAt=performance.now()+200;});
   await page.waitForFunction(()=>document.querySelectorAll('#event-feed .feed-entry').length===0,null,{timeout:5000});
-  await page.evaluate(()=>{const s=window.__game.registry.get('application').scene;document.querySelector('#notices-panel').hidden=window.__feedSmoke.hidden;s.worldCamera.following=window.__feedSmoke.following;s.worldCamera.panTarget=null;delete window.__feedSmoke;});
+  await page.evaluate(()=>{const s=window.__game.registry.get('application').scene;document.querySelector('#notices-panel').hidden=window.__feedSmoke.hidden;s.worldCamera.following=window.__feedSmoke.following;s.worldCamera.panTarget=null;if(window.__feedSmoke.guide){s.tutorial.active=true;s.tutorial.update(true);s.royalGoalsPanel.render(true);}delete window.__feedSmoke;});
   console.log(`PASS #105 event feed: completion and attack events, column notices → feed → minimap without overlap on desktop and phone, phone minimap click, entries kept while paused and faded after (${count} entries)`);
 }
