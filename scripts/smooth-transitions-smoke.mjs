@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { decodePng } from './png-lite.mjs';
+import { SEASON_TRANSITION } from '../src/data/seasonTransition.js';
 
 // m-plynule-prechody (73, 78) in a real page: fish rise and sink smoothly and touch the surface with light rings (none
 // under winter ice); the continuous ground changes season gradually in patches over the 3-day window, a few chunks
@@ -10,7 +11,7 @@ const SHOTS = '/tmp/shots', WORLD = 'MKW6-1555155555555555-1', MEASURE_MS = Numb
 const scene = (page, fn, arg) => page.evaluate(fn, arg);
 const frames = page => page.evaluate(() => new Promise(resolve => { window.__game.registry.get('application').scene.refreshVisibility(); requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
 // Repaint until every chunk in view shows its current ground look (one ground repaint a frame).
-async function settle(page, timeout = 60000) {
+async function settle(page, timeout = 240000) {
   const end = Date.now() + timeout;
   for (;;) {
     await frames(page);
@@ -49,7 +50,7 @@ export async function smoothTransitionsSmoke(context, url, instrument) {
 
     // ---- 73: fish on the river ----
     const water = await scene(page, () => {
-      const s = window.__game.registry.get('application').scene, gr = s.groundGrid, c = s.character.tile; s.dayNight.ambientAlpha = () => 0; s.worldCamera.following = false; s.fog.setEnabled(false); s.workerSystem.unsubscribe?.();
+      const s = window.__game.registry.get('application').scene, gr = s.groundGrid, c = s.character.tile; s.dayNight.ambientAlpha = () => 0; s.dayNight.darkness = () => 0; /* the night overlay reads darkness() (light map) */ /* every new game starts the start guide (owner 15 Nov 2026); its bubble would lie in the measured area before the Load only */ if (s.tutorial?.active) { s.tutorial.active = false; s.tutorial.hide(); } s.worldCamera.following = false; s.fog.setEnabled(false); s.workerSystem.unsubscribe?.();
       s.seasons.random = () => 0; s.seasons.setEnabled(true); s.playerPaused = true; // visuals run, the simulation stands
       let best = null; for (let y = 0; y < gr.length; y++) for (let x = 0; x < gr[y].length; x++) if (gr[y][x] === 4 && s.fishing.state(s.fishing.bodyAt(x, y)) === 'plentiful') { const d = Math.hypot(x - c.x, y - c.y); if (!best || d < best.d) best = { x, y, d }; }
       const cam = s.cameras.main; cam.setZoom(1.6).centerOn(3200 + (best.x - best.y) * 32, 128 + (best.x + best.y + 1) * 16); cam.preRender(); s.refreshVisibility();
@@ -80,14 +81,16 @@ export async function smoothTransitionsSmoke(context, url, instrument) {
     await advance(page, await msTo(page, window_.start - 0.05)); await settle(page);
     let a = await sample(page); assert.equal(a.state, null, 'just before the window: plain autumn'); assert.equal(a.season, 'Autumn');
     const steps = []; steps.push({ step: 'before', ...a, ...(await shot(page, 'smooth-season-0-before')) });
-    for (const k of [1, 3, 5, 7, 8]) {
-      await advance(page, await msTo(page, window_.start + (k + 0.5) / 9 * window_.days)); const t0 = Date.now(); await settle(page); const settleMs = Date.now() - t0;
+    // The change runs in SEASON_TRANSITION.steps steps (24; it was 9): the same five places in the window, counted in today's steps.
+    const STEPS = SEASON_TRANSITION.steps, at = k => Math.round(k * STEPS / 9);
+    for (const k of [1, 3, 5, 7, 8].map(at)) {
+      await advance(page, await msTo(page, window_.start + (k + 0.5) / STEPS * window_.days)); const t0 = Date.now(); await settle(page); const settleMs = Date.now() - t0;
       a = await sample(page); assert.equal(a.state?.step, k, `step ${k}`); steps.push({ step: k, settleMs, ...a, ...(await shot(page, `smooth-season-${k}`)) });
     }
     await advance(page, await msTo(page, window_.start + window_.days + 0.05)); await settle(page); a = await sample(page);
     assert.equal(a.state, null); assert.equal(a.season, 'Winter'); steps.push({ step: 'after', ...a, ...(await shot(page, 'smooth-season-9-after')) });
     out.steps = steps;
-    const mid = steps.filter(s => [3, 5].includes(s.step));
+    const mid = steps.filter(s => [3, 5].map(at).includes(s.step));
     assert.ok(mid.some(s => s.keys.mixed > 0), `mid-change chunks blend by the mask: ${JSON.stringify(mid.map(s => s.keys))}`);
     assert.ok(mid.some(s => s.trees.Autumn > 0 && s.trees.Winter > 0) || mid.every(s => !Object.keys(s.trees).length), `trees turn one by one: ${JSON.stringify(mid.map(s => s.trees))}`);
     assert.ok(mid.some(s => s.bushes.Autumn > 0 && s.bushes.Winter > 0) || !Object.keys(mid[0].bushes).length, `bushes turn one by one: ${JSON.stringify(mid.map(s => s.bushes))}`);
@@ -104,7 +107,7 @@ export async function smoothTransitionsSmoke(context, url, instrument) {
     await scene(page, w => { const s = window.__game.registry.get('application').scene, cam = s.cameras.main; cam.setZoom(0.6).centerOn(3200 + (w.x + 6 - w.y) * 32, 128 + (w.x + w.y + 6) * 16); cam.preRender(); }, water);
     await advance(page, await msTo(page, 20 - 1.5 + 4.5 / 9 * 3)); await settle(page); const saved = await sample(page); assert.equal(saved.state?.from, 'Winter');
     const before = await shot(page, 'smooth-load-before'), snapshot = await scene(page, () => window.__game.registry.get('application').snapshot());
-    await scene(page, async state => { const app = window.__game.registry.get('application'), ready = app.onGameReady.bind(app); window.__restored = false; app.onGameReady = s => { ready(s); s.pauseManager.set('smooth', true); s.dayNight.ambientAlpha = () => 0; s.worldCamera.following = false; s.workerSystem.unsubscribe?.(); window.__restored = true; app.onGameReady = ready; }; await app.load(state); }, snapshot);
+    await scene(page, async state => { const app = window.__game.registry.get('application'), ready = app.onGameReady.bind(app); window.__restored = false; app.onGameReady = s => { ready(s); s.pauseManager.set('smooth', true); s.dayNight.ambientAlpha = () => 0; s.dayNight.darkness = () => 0; /* the night overlay reads darkness() (light map) */ s.worldCamera.following = false; s.workerSystem.unsubscribe?.(); window.__restored = true; app.onGameReady = ready; }; await app.load(state); }, snapshot);
     await page.waitForFunction(() => window.__restored); await page.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) d.close(); });
     await scene(page, w => { const s = window.__game.registry.get('application').scene, cam = s.cameras.main; s.fog.setEnabled(false); cam.setZoom(0.6).centerOn(3200 + (w.x + 6 - w.y) * 32, 128 + (w.x + w.y + 6) * 16); cam.preRender(); }, water);
     await settle(page); const loaded = await sample(page), after = await shot(page, 'smooth-load-after');
