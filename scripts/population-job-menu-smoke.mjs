@@ -13,7 +13,7 @@ export async function populationJobMenuSmoke(page){
   const box=await row.boundingBox(),jobBox=await button.boundingBox(),locateBox=await row.locator('.population-locate').boundingBox();
   assert.ok(jobBox.x+jobBox.width<=locateBox.x+1&&jobBox.y>=box.y-1&&jobBox.y+jobBox.height<=box.y+box.height+1,'the job button sits in the row before Locate');
   await button.click();const menu=page.locator('#population-job-menu');await menu.waitFor({state:'visible'});
-  const texts=await menu.locator('.population-job-item').allTextContents();assert.ok(texts.some(t=>/Builder/.test(t)));assert.ok(texts.some(t=>/\((\d+ free|full)\)/.test(t)),'free seats or (full) are shown');assert.equal(await menu.locator('.population-job-unemploy').count(),0,'no Unemploy for the unemployed');
+  const texts=await menu.locator('.population-job-item').allTextContents();assert.ok(texts.some(t=>/Builder/.test(t)));assert.ok(texts.some(t=>/\(\d+ \/ \d+\)/.test(t)),'taken / all seats are shown (jobStatLabel)');assert.equal(await menu.locator('.population-job-unemploy').count(),0,'no Unemploy for the unemployed');
   await page.keyboard.press('Escape');await menu.waitFor({state:'hidden'});assert.equal(await page.locator('#population-panel.open').count(),1,'Escape closes only the menu');
   await button.click();await menu.locator('.population-job-item[data-job="builder"]').click();await menu.waitFor({state:'hidden'});
   assert.equal(await page.evaluate(id=>window.__game.registry.get('application').scene.workerSystem.workers.get(id).profession,ids.idle),'builder');

@@ -1,5 +1,5 @@
 import { DAY_NIGHT } from '../data/dayNight.js';
-import { t } from '../i18n/index.js';
+import { t,onLanguageChange } from '../i18n/index.js';
 
 // Day and night N1 HUD and setting: the part of the day next to the clock, at night a "Skip to dawn" button and
 // "Plans for tomorrow: N" (construction waiting for the morning); in Settings "Auto speed-up at night" (off, ×2, ×3 –
@@ -21,6 +21,8 @@ export class NightControls {
     for(const [id,box] of Object.entries(this.threatBoxes)){if(!box)continue;box.checked=scene.nightThreats?.enabled[id]!==false;box.addEventListener('change',()=>scene.nightThreats?.setEnabled(id,box.checked),options);}
     // m-topeni-domu: the winter heating switch (saved with the game).
     this.heatingBox=document.querySelector('#settings-heating');if(this.heatingBox){this.heatingBox.checked=scene.heating?.enabled!==false;this.heatingBox.addEventListener('change',()=>scene.heating?.setEnabled(this.heatingBox.checked),options);}
+    // The part of the day is written only when it changes; a language switch writes it again.
+    this.offLanguage=onLanguageChange(()=>{if(this.part)delete this.part.dataset.part;this.update();});
     this.update();
   }
   syncThreats(){if(this.heatingBox)this.heatingBox.checked=this.scene.heating?.enabled!==false;for(const [id,box] of Object.entries(this.threatBoxes??{}))if(box)box.checked=this.scene.nightThreats?.enabled[id]!==false;}
@@ -33,5 +35,5 @@ export class NightControls {
     if(this.plans){const n=night?this.plannedCount():0;this.plans.hidden=!night||!n;const text=t('night.plans',{count:n});if(this.plans.textContent!==text)this.plans.textContent=text;}
   }
   moonName(light){return light>.85?'full':light<.15?'new':'half';}
-  destroy(){this.abort.abort();}
+  destroy(){this.abort.abort();this.offLanguage?.();}
 }

@@ -17,7 +17,7 @@ export async function fishingSmoke(context,url,instrument){
       for(let i=0;i<queue.length;i+=2){const x=queue[i],y=queue[i+1];for(const [dx,dy]of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=cols||ny>=rows||dist[ny*cols+nx]>=0||s.map[ny][nx]!==0)continue;dist[ny*cols+nx]=dist[y*cols+x]+1;queue.push(nx,ny);}}
       for(let y=1;y<97;y++)for(let x=1;x<97;x++){
         const tiles=[[0,0],[1,0],[0,1],[1,1]].map(([dx,dy])=>({x:x+dx,y:y+dy}));if(!tiles.every(t=>s.map[t.y][t.x]===0&&!s.resourceOccupancy.has(`${t.x},${t.y}`)&&!s.buildings.some(b=>b.tiles.some(p=>p.x===t.x&&p.y===t.y))))continue;
-        const away=Math.min(...tiles.map(t=>dist[t.y*cols+t.x]).filter(v=>v>=0));if(!(away>=15&&away<=25))continue;
+        const away=Math.min(...tiles.map(t=>dist[t.y*cols+t.x]).filter(v=>v>=0));/* 18: the game counts from the hut's nearest spot and comes out up to three tiles shorter than this search */if(!(away>=18&&away<=25))continue;
         const d2=Math.hypot(x-c.x,y-c.y);if(!best||d2<best.dist)best={x,y,dist:d2};
       }
       const b={id:Math.max(0,...s.buildings.map(b=>b.id))+1,type:'fisherman_hut',definition:d,x:best.x,y:best.y,tiles:[[0,0],[1,0],[0,1],[1,1]].map(([dx,dy])=>({x:best.x+dx,y:best.y+dy}))};

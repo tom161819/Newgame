@@ -5,6 +5,11 @@ Ongoing development belongs in Unreleased and is not shown in the player-facing 
 
 ## [Unreleased]
 
+## [0.151.6] - 2026-12-31
+<!-- version: {"title":"Notices and day part follow the language","type":"fix","reconstructed":false,"saveVersion":67} -->
+### Fixed
+- Language switch in Settings during a game: the Notices categories and texts and the part of the day beside the clock change at once (they stayed in the previous language until something else redrew them).
+
 ## [0.151.5] - 2026-12-31
 <!-- version: {"title":"Stone Pavement walkable after Load","type":"fix","reconstructed":false,"saveVersion":67} -->
 ### Fixed

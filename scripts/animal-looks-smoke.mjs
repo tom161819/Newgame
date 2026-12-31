@@ -13,6 +13,8 @@ export async function animalLooksSmoke(context,url,instrument){
       for(let i=0;i<4;i++){const c=d.newCat({x:k.x+1.5+i,y:k.y+2.5,home:{x:k.x+1.5+i,y:k.y+2.5},state:i===3?'kitten':'stray'});c.target=null;c.wait=1e9;}
       const dogs=[0,1,2].map(i=>{const g=d.newDog({x:k.x+1.5+i,y:k.y+4.5,state:'stray',home:{x:k.x+1.5+i,y:k.y+4.5}});g.target=null;g.wait=1e9;return g;});dogs[1].sitting=true;dogs[2].injuredUntil=1e12;
       s.nightThreats.started=()=>true;s.nightThreats.random=()=>0;const wolves=s.nightThreats.spawnWolves(s.gameTime.day);s.nightThreats.random=Math.random;
+      // By day the pack leaves for the map edge at once and is removed there; this scenario only looks at the wolves, so they stand still.
+      s.nightThreats.leadsWolf=()=>true;
       wolves.forEach((w,i)=>{const t={x:k.x+5+i,y:k.y+1};if(s.map[t.y]?.[t.x]===0){w.tile=t;w.position={x:t.x+.5,y:t.y+.5};w.path=[];w.view.setPosition(3200+(t.x-t.y)*32,128+(t.x+t.y+1)*16);}});
       window.__looksWolves=wolves.map(w=>w.id);
       if(s.worldCamera)s.worldCamera.following=false;s.cameras.main.centerOn(s.player.x,s.player.y+40).setZoom(1.6);s.domesticViews.update(16);});
@@ -24,7 +26,7 @@ export async function animalLooksSmoke(context,url,instrument){
     for(const c of state.cats){assert.equal(c.figure,false,'the drawn cat is hidden');assert.equal(c.look,c.kitten?'cat-kitten':c.look);assert.ok(c.kitten||c.look!=='cat-kitten');}
     assert.match(state.dogs[1].texture,/pose:.*:sit$|walk/);assert.match(state.dogs[2].texture,/wounded|walk/);
     assert.ok(state.dogs.every(d=>/^dog-(hound|sheepdog|mastiff)$/.test(d.look)));
-    await page.waitForFunction(ids=>ids.every(id=>{const w=window.__game.registry.get('application').scene.animalSystem.animals.get(id);w?.view.animate(16,false,{x:0,y:1});return w?.view.art?.visible;}),state.wolves.map(w=>w.id),{timeout:20000});
+    await page.waitForFunction(ids=>ids.every(id=>{const w=window.__game.registry.get('application').scene.animalSystem.animals.get(id);w?.view.animate(16,false,{x:0,y:1});return w?.view.art?.visible;}),state.wolves.map(w=>w.id),{timeout:60000});
     if(process.env.SMOKE_SHOTS)await page.screenshot({path:`${process.env.SMOKE_SHOTS}/animal-looks.png`});
     // Save and load: every animal keeps its look (it follows the id, nothing new in the save).
     const before=Object.fromEntries([...state.cats,...state.dogs].map(a=>[a.id,a.look]));

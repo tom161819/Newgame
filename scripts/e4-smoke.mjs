@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
+import { ROYAL_GOALS } from '../src/data/royalGoals.js';
 // Plan E4 (report 0.48.0): Royal tasks card with three goals, a finished goal pays once with a feed line and a flash;
 // a finished building gets a golden burst; Settings → Sound; Save keeps the goals.
 export async function e4Smoke(page){
+  // Owner 15 Nov 2026: the Royal tasks card stays hidden while the start guide runs (RoyalGoalsPanel.render); the guide is
+  // put aside for this scenario and switched back on at its end.
+  const guide=await page.evaluate(()=>{const s=window.__game.registry.get('application').scene,on=!!s.tutorial?.active;if(on){s.tutorial.active=false;s.tutorial.hide();s.royalGoalsPanel.render(true);}return on;});
   await page.locator('#royal-goals').waitFor({state:'visible'});
   await page.evaluate(()=>{const s=window.__game.registry.get('application').scene;s.royalGoals.importState({done:[],produced:{}});s.royalGoals.check();s.royalGoalsPanel.render(true);});
   const before=await page.evaluate(()=>{const s=window.__game.registry.get('application').scene;return {gold:s.inventory.count('gold'),active:s.royalGoals.active().map(g=>g.id),done:[...s.royalGoals.done]};});
   assert.equal(await page.locator('#royal-goals .royal-goal').count(),3,'three tasks on the card');
-  assert.match(await page.locator('#royal-goals summary').textContent(),/Royal tasks · \d+ \/ 8/);
+  assert.match(await page.locator('#royal-goals summary').textContent(),new RegExp(`Royal tasks · \\d+ / ${ROYAL_GOALS.length}`));
   assert.ok(before.active.includes('bread')||before.done.includes('bread'),'bread is among the first tasks');
   assert.match(await page.locator('#royal-goals').textContent(),/Reward: \d+ (gold|wood|stone)/);
   if(!before.done.includes('bread')){
@@ -27,5 +31,6 @@ export async function e4Smoke(page){
   await sound.evaluate(i=>{i.checked=false;i.dispatchEvent(new Event('change'));});assert.equal(await page.evaluate(()=>localStorage.getItem('newgame.sound')),'off');
   await sound.evaluate(i=>{i.checked=true;i.dispatchEvent(new Event('change'));});assert.equal(await page.evaluate(()=>localStorage.getItem('newgame.sound')),'on');
   if(process.env.SMOKE_SHOTS)await page.screenshot({path:`${process.env.SMOKE_SHOTS}/e4-royal-goals.png`});
-  console.log('PASS E4: Royal tasks card (3 of 8, rewards), first bread pays 30 gold once with a feed line and a flash, next task moves up, Save keeps it, building burst fades, Settings → Sound');
+  if(guide)await page.evaluate(()=>{const s=window.__game.registry.get('application').scene;s.tutorial.active=true;s.tutorial.update(true);s.royalGoalsPanel.render(true);});
+  console.log(`PASS E4: Royal tasks card (3 of ${ROYAL_GOALS.length}, rewards), first bread pays 30 gold once with a feed line and a flash, next task moves up, Save keeps it, building burst fades, Settings → Sound`);
 }

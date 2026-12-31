@@ -2,7 +2,7 @@ import { buildingReachable } from '../game/fogReach.js';
 import { WIKI_NOTICE_TOPICS } from '../data/wiki.js';
 import { wikiInfoButton } from './WikiPanel.js';
 import { hireUnemployed } from './jobChange.js';
-import { t } from '../i18n/index.js';
+import { t,onLanguageChange } from '../i18n/index.js';
 import { NOTICE_CATEGORIES } from '../data/diagnostics.js';
 import { buildingDefinition,buildingIsComplete } from '../game/buildings.js';
 import { element } from './objectLabels.js';
@@ -60,7 +60,8 @@ export class NoticesPanel {
     // The side tabs (Policy / Population / Employments) are placed in JS on resize; the edge tab follows after them.
     globalThis.addEventListener?.('resize',()=>requestAnimationFrame(()=>this.placeTab()),options);
     this.setCollapsed(this.bar.collapsed,{persist:false});
-    this.unsubscribe=scene.diagnostics.onChange(()=>this.render());this.render();
+    // The category buttons and the notice texts follow a language switch at once.
+    const offChange=scene.diagnostics.onChange(()=>this.render()),offLanguage=onLanguageChange(()=>this.render());this.unsubscribe=()=>{offChange();offLanguage();};this.render();
   }
   now(){return globalThis.performance?.now?.()??Date.now();}
   setCollapsed(value,{persist=true}={}){

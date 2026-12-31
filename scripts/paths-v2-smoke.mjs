@@ -23,7 +23,8 @@ export async function pathsV2Smoke(context,url,instrument){
       return {levels:[1,2,3,4].map(l=>w.levels.filter(v=>v===l).length),centre:{...c}};
     });
     assert.ok(setup.levels.every(n=>n>0),`all four wear levels present (${setup.levels})`);
-    await page.waitForTimeout(1500);
+    // The tiles are painted within a frame budget: wait for the first painted tile instead of a fixed 1.5 s (too short on a slow renderer).
+    await page.waitForFunction(()=>window.__game.registry.get('application').scene.terrain.v2.stats.painted>0,null,{timeout:30000}).catch(()=>{});
     const stats=await page.evaluate(()=>{const s=window.__game.registry.get('application').scene;return {...s.terrain.v2.stats,style:s.terrain.pathStyle};});
     assert.equal(stats.style,'v2');assert.ok(stats.builds>=1&&stats.painted>0,`V2 painted tiles (${JSON.stringify(stats)})`);
     const frame=async()=>page.evaluate(()=>new Promise(resolve=>{let n=0,t0=performance.now();const step=()=>{if(++n<120)requestAnimationFrame(step);else resolve((performance.now()-t0)/n);};requestAnimationFrame(step);}));
