@@ -180,6 +180,6 @@ export class MineralSystem {
     for(const object of this.deposits()){const n=object.natural,b=this.scene.buildings.find(b=>b.id===n.boundBuildingId);if(n.boundBuildingId!=null&&(!b||b.depositId!==n.id)){n.boundBuildingId=null;this.restoreTiles(object.tiles);}}
   }
   restoreTiles(tiles){
-    const s=this.scene;for(const tile of tiles){const object=s.resources.get(s.resourceOccupancy.get(tileKey(tile)))?.getData('object'),solid=s.buildings.some(b=>b.tiles.some(t=>t.x===tile.x&&t.y===tile.y)&&(!buildingDefinition(b).walkable||!buildingIsComplete(b)));s.map[tile.y][tile.x]=s.terrainGrid[tile.y][tile.x]||solid||object&&resourceBlocks(object)?1:0;}this.natural.topologyRevision++;s.terrain?.invalidateArea(tiles);
+    const s=this.scene;for(const tile of tiles){const object=s.resources.get(s.resourceOccupancy.get(tileKey(tile)))?.getData('object'),solid=s.buildings.some(b=>b.tiles.some(t=>t.x===tile.x&&t.y===tile.y)&&(!buildingDefinition(b).walkable||!buildingIsComplete(b)&&!buildingDefinition(b).pavement));s.map[tile.y][tile.x]=s.terrainGrid[tile.y][tile.x]||solid||object&&resourceBlocks(object)?1:0;}this.natural.topologyRevision++;s.terrain?.invalidateArea(tiles);
   }
 }

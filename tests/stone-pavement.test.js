@@ -46,6 +46,7 @@ test('Haulers deliver the Stone, Builders lay tile by tile; finished tiles becom
   assert.equal(tiles.some(tile=>s.pathWear.isPaved(tile)),false,'nothing is paved instantly');
   until(s,()=>tiles.some(tile=>s.pathWear.isPaved(tile)));
   const saved=validateGameState(serializeGameState(s)),restored=scene(false);loadGameState(restored,structuredClone(saved));assert.deepEqual(validateGameState(serializeGameState(restored)),saved);s=restored;
+  assert.equal(s.buildings.some(b=>b.type.startsWith('stone_pavement')),true,'part of the road is still ordered');assert.equal(tiles.every(tile=>s.map[tile.y][tile.x]===0),true,'blueprints do not block the way after a Load either');
   until(s,()=>tiles.every(tile=>s.pathWear.isPaved(tile)));
   assert.equal(s.buildings.some(b=>b.type.startsWith('stone_pavement')),false,'no site records remain');
   assert.equal(s.inventory.count('stone'),stoneBefore-3,'exactly 3 Stone for 6 tiles');

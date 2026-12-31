@@ -36,7 +36,9 @@ export function loadGameState(scene,input){
   scene.restoringFarmPlots=true;
   try{for(const data of state.buildings){
     const definition=data.burntFrom?ruinDefinition(scene.objectRegistry,data.burntFrom):definitionFor(data,scene.objectRegistry),building={...data,definition,tiles:buildingTiles(data,definition)};
-    if(!building.unverified)for(const t of building.tiles)scene.map[t.y][t.x]=definition.walkable&&(!building.construction||building.construction.state==='complete')?0:1;
+    // A pavement blueprint never blocks its tile (as when it is ordered: ConstructionSystem.plan); it leaves the ground
+    // or the host building under it as it is.
+    if(!building.unverified&&!definition.pavement)for(const t of building.tiles)scene.map[t.y][t.x]=definition.walkable&&(!building.construction||building.construction.state==='complete')?0:1;
     scene.buildings.push(building);scene.towerViews.set(building.id,scene.createBuildingView(definition,building));
   }}finally{scene.restoringFarmPlots=false;}
   scene.refreshWallConnections();

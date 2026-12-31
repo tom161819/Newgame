@@ -41,7 +41,10 @@ export async function pavementSmoke(page,{screenshot=null}={}){
   const removed=await page.evaluate(({road})=>{const s=window.__game.registry.get('application').scene;return [road.filter(t=>s.pathWear.isPaved(t)).length,s.inventory.count('stone')];},{road});
   assert.deepEqual(removed,[3,before],'three road tiles removed, no Stone refunded');
   const saved=await page.evaluate(()=>window.__game.registry.get('application').snapshot());await load(saved);
-  assert.deepEqual((await page.evaluate(()=>window.__game.registry.get('application').snapshot())).pathWear.paved,saved.pathWear.paved);
+  // The courtyard is still being laid, so a tile may be finished between the Load and this reading: every saved tile is
+  // still paved and the removed part of the road is not.
+  const restored=await page.evaluate(({road})=>{const a=window.__game.registry.get('application');return{paved:a.snapshot().pathWear.paved,removed:road.slice(3).filter(t=>a.scene.pathWear.isPaved(t)).length};},{road});
+  assert.ok(saved.pathWear.paved.every(i=>restored.paved.includes(i)),'saved pavement is back after Load');assert.equal(restored.removed,0,'removed road tiles stay removed after Load');
   await page.keyboard.press('Escape');await load(baseline);
   console.log(`PASS S11: Infrastructure Stone Pavement, Line drag (6 tiles / 3 Stone), Haulers+Builder laid it across Save/Load, +25 % speed, Area 3×2 courtyard, Remove without refund, pavement restored after Load (${fixture.length} residents)`);
 }

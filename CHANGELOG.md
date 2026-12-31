@@ -5,6 +5,11 @@ Ongoing development belongs in Unreleased and is not shown in the player-facing 
 
 ## [Unreleased]
 
+## [0.151.5] - 2026-12-31
+<!-- version: {"title":"Stone Pavement walkable after Load","type":"fix","reconstructed":false,"saveVersion":67} -->
+### Fixed
+- Stone Pavement after Load: tiles ordered but not yet laid no longer block the way. Before, people could not walk over them after a Load, and a Builder standing on one stopped working, so the road stayed unfinished.
+
 ## [0.151.4] - 2026-12-30
 <!-- version: {"title":"Phone minimap above the Buildings bar","type":"fix","reconstructed":false,"saveVersion":67} -->
 ### Fixed

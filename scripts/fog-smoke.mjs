@@ -1,5 +1,6 @@
 import { unknownFogSeam } from './fog-sampling.mjs';
 import assert from 'node:assert/strict';
+import { DAY_NIGHT } from '../src/data/dayNight.js';
 
 export async function explorationMenuSmoke(page){
   await page.evaluate(()=>{const s=window.__game.registry.get('application').scene;s.pauseManager.set('fog-smoke',true);window.__fogSmoke={position:{...s.character.position},tile:{...s.character.tile},fog:s.fog.enabled,exploration:s.fog.explorationEnabled,subjects:s.fog.providers.get('subjects')};
@@ -56,15 +57,19 @@ export async function staticMemoryRendererSmoke(page){
 
 export async function hiddenInteractionSmoke(page){
   await page.locator('#settings-button').click();await page.locator('#fog-toggle').check();await page.locator('#exploration-toggle').check();await page.locator('#path-wear-toggle').check();await page.locator('#close-settings').click();
-  // Every living subject is its own sight source (radius 7.5, halved at night) next to the king's.
+  // Every living subject is its own sight source next to the king's: radius 7.5 by day, falling in steps of a sixth to
+  // DAY_NIGHT.nightSight at night, per subject (a light nearby keeps it larger): DayNightSystem.sightFactor.
   const sight=await page.evaluate(()=>{const s=window.__game.registry.get('application').scene,f=s.fog;f.update();const subjects=s.workerSystem.liveSubjects();return {sources:f.sources.length,subjects:subjects.length,radii:[...new Set(f.sources.slice(1).map(x=>x.radius))],own:subjects.every(w=>f.isInSightTile({x:Math.floor(w.position.x),y:Math.floor(w.position.y)}))};});
-  assert.ok(sight.subjects>0);assert.equal(sight.sources,sight.subjects+1);assert.equal(sight.radii.length,1);assert.ok([7.5,3.75].includes(sight.radii[0]),`subject sight 7.5 by day, half at night (${sight.radii})`);assert.equal(sight.own,true);
-  const original=await page.evaluate(()=>{const s=window.__game.registry.get('application').scene,c=s.cameras.main;const state={x:c.scrollX+c.width/2,y:c.scrollY+c.height/2,zoom:c.zoom,following:s.worldCamera.following,count:s.buildings.length};s.worldCamera.following=false;c.centerOn(3200,3150).setZoom(.9);c.preRender();return state;});
-  const clickTile=async tile=>{const point=await page.evaluate(tile=>{const s=window.__game.registry.get('application').scene,c=s.cameras.main,p={x:3200+(tile.x-tile.y)*32,y:128+(tile.x+tile.y+1)*16};return{x:(p.x-(c.scrollX+c.width/2))*c.zoom+c.width/2,y:(p.y-(c.scrollY+c.height/2))*c.zoom+c.height/2,w:c.width,h:c.height};},tile),bounds=await page.locator('canvas:not(.minimap-canvas):not(.world-preview):not(.we-map):not(.we-iso)').boundingBox();await page.mouse.move(bounds.x+point.x*bounds.width/point.w,bounds.y+point.y*bounds.height/point.h);await page.mouse.click(bounds.x+point.x*bounds.width/point.w,bounds.y+point.y*bounds.height/point.h);};
+  assert.ok(sight.subjects>0);assert.equal(sight.sources,sight.subjects+1);assert.ok(sight.radii.length>=1&&sight.radii.every(r=>{const sixths=r/7.5*6;return Math.abs(sixths-Math.round(sixths))<1e-9&&r<=7.5&&r>=7.5*DAY_NIGHT.nightSight-1e-9;}),`subject sight 7.5 by day, down to a third at night in steps of a sixth, more beside a light (${sight.radii})`);assert.equal(sight.own,true);
+  const original=await page.evaluate(()=>{const s=window.__game.registry.get('application').scene,c=s.cameras.main;const state={x:c.scrollX+c.width/2,y:c.scrollY+c.height/2,zoom:c.zoom,following:s.worldCamera.following,count:s.buildings.length};s.worldCamera.following=false;/* zoom 2: at .9 the tiles lay under the bar of the selected King (bottom centre) */c.setZoom(2).centerOn(3200,3150);c.preRender();return state;});
+  const clickTile=async(tile,button='left')=>{const point=await page.evaluate(tile=>{const s=window.__game.registry.get('application').scene,c=s.cameras.main,p={x:3200+(tile.x-tile.y)*32,y:128+(tile.x+tile.y+1)*16};return{x:(p.x-(c.scrollX+c.width/2))*c.zoom+c.width/2,y:(p.y-(c.scrollY+c.height/2))*c.zoom+c.height/2,w:c.width,h:c.height};},tile),bounds=await page.locator('canvas:not(.minimap-canvas):not(.world-preview):not(.we-map):not(.we-iso)').boundingBox();await page.mouse.move(bounds.x+point.x*bounds.width/point.w,bounds.y+point.y*bounds.height/point.h);await page.mouse.click(bounds.x+point.x*bounds.width/point.w,bounds.y+point.y*bounds.height/point.h,{button});};
+  // 0.126.0: the left click only selects; the selected King is sent with the right button. Phaser handles
+  // the click in its next frame, so wait for the order before reading the reply.
+  const sendKing=async tile=>{await page.evaluate(()=>{const s=window.__game.registry.get('application').scene;s.unitSelection.set([s.character]);});await clickTile(tile,'right');await page.waitForFunction(goal=>{const o=window.__game.registry.get('application').scene.character.order;return o?.goal?.x===goal.x&&o?.goal?.y===goal.y;},tile,{timeout:10000});};
   // Unseen ground is a valid destination: the king sets out, and the reply is the same whatever lies hidden there.
-  await clickTile({x:95,y:95});const first=await page.locator('#status').textContent();assert.equal(first,'The king sets out into unexplored land.');assert.equal(await page.locator('#path-wear-info').textContent(),'Path Wear: outside current sight.');
+  await sendKing({x:95,y:95});const first=await page.locator('#status').textContent();assert.equal(first,'The king sets out into unexplored land.');assert.equal(await page.locator('#path-wear-info').textContent(),'Path Wear: outside current sight.');
   assert.deepEqual(await page.evaluate(()=>{const o=window.__game.registry.get('application').scene.character.order;return {explore:o?.explore,goal:o?.goal};}),{explore:true,goal:{x:95,y:95}});
-  await clickTile({x:96,y:95});assert.equal(await page.locator('#status').textContent(),first);assert.equal(await page.locator('#object-tooltip').evaluate(e=>e.hidden),true);
+  await sendKing({x:96,y:95});assert.equal(await page.locator('#status').textContent(),first);assert.equal(await page.locator('#object-tooltip').evaluate(e=>e.hidden),true);
   // Stop the king and the camera that followed him, so the next clicks land on the same hidden tiles.
   await page.evaluate(()=>{const s=window.__game.registry.get('application').scene,c=s.cameras.main;s.character.stopForBuilding();s.worldCamera.following=false;s.worldCamera.panTarget=null;c.centerOn(3200,3150);c.preRender();});
   const stone=await page.evaluate(()=>{const s=window.__game.registry.get('application').scene,cost=s.objectRegistry.require('tower').cost.stone;s.inventory.add('stone',cost);s.updateInventory();return cost;});
