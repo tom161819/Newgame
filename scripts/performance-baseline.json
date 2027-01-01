@@ -22,5 +22,32 @@
       "frameMsAvg": 39.02,
       "simMsAvg": 5.791
     }
+  },
+  "environments": {
+    "github-canvas": {
+      "note": "GitHub Actions runner (ubuntu-latest, Canvas: its Chromium has no WebGL), game 0.151.6, full regression run 53082441604 on 1 Jan 2027. One run only: re-measure with PERF_WRITE_BASELINE=1 on the runner if the nightly fails inside its noise.",
+      "scenarios": {
+        "start ×1": {
+          "fps": 40.8,
+          "frameMsAvg": 24.54,
+          "simMsAvg": 1.146
+        },
+        "village ×1": {
+          "fps": 16.4,
+          "frameMsAvg": 61.13,
+          "simMsAvg": 2.735
+        },
+        "village ×3": {
+          "fps": 29.9,
+          "frameMsAvg": 33.5,
+          "simMsAvg": 4.116
+        },
+        "night ×1": {
+          "fps": 27.8,
+          "frameMsAvg": 35.93,
+          "simMsAvg": 1.245
+        }
+      }
+    }
   }
 }
