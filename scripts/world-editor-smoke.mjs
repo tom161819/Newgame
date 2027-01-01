@@ -37,7 +37,9 @@ export async function worldEditorSmoke(context, url, instrument) {
     assert.match(await page.locator('#we-status').textContent(), /Saved “Smoke world”/);
     const code = await page.locator('#we-code').inputValue();
 
-    // Reload: the last settings and the preset come back.
+    // Reload: the last settings and the preset come back. The editor writes the last settings 300 ms after the last
+    // change (WorldEditor.persist); on a quick machine the reload came sooner and found nothing stored.
+    await page.waitForFunction(`(() => { try { const last = JSON.parse(localStorage.getItem('newgame.worldEditor.last')), now = ${app}.worldEditor.record(); return last.seed === now.seed && String(last.levels) === String(now.levels) && JSON.stringify(last.ground) === JSON.stringify(now.ground); } catch { return false; } })()`, null, { timeout: 5000 });
     await page.reload(); await page.locator('#main-world-editor:not([disabled])').click(); await page.locator('#world-editor:not([hidden])').waitFor();
     assert.equal(await page.locator('#we-code').inputValue(), code, 'last used settings restored after reload');
     await tab(page, 'river'); assert.equal(await page.locator('input[name="we-reedBeds"]').inputValue(), '2');

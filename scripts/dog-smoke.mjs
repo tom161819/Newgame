@@ -9,7 +9,11 @@ export async function dogSmoke(context,url,instrument){
     await page.waitForFunction(()=>window.__game?.registry.get('application').scene?.domestic);
     await page.locator('#help-dialog').waitFor({timeout:10000});await page.evaluate(()=>{const d=document.querySelector('#help-dialog');if(d)d.open=false;});
     const setup=await page.evaluate(()=>{const s=window.__game.registry.get('application').scene,d=s.domestic,w=s.workerSystem.liveWorkers()[0];w.profession='hunter';
-      d.random=()=>.01;d.nextDogAt=0;d.update(16);const dog=[...d.dogs.values()].find(g=>g.state==='stray');dog.x=s.character.tile.x+2.5;dog.y=s.character.tile.y+2.5;dog.home={x:dog.x,y:dog.y};dog.target=null;dog.wait=99;
+      d.random=()=>.01;d.nextDogAt=0;d.update(16);const dog=[...d.dogs.values()].find(g=>g.state==='stray');const k=s.character.tile,things=[...s.resources.values()].map(v=>v.getData('object')).filter(Boolean),clear=t=>s.map[t.y]?.[t.x]===0&&!things.some(o=>Math.hypot(o.x-t.x,o.y-t.y)<4)&&!s.buildings.some(b=>Math.hypot(b.x-t.x,b.y-t.y)<6);
+      // The dog stands on open grass near the King: two tiles below him a grove grows in this world since the fair
+      // start (generator 2), and a click there took the tree in front of the dog.
+      let spot=null;for(let r=2;r<=10&&!spot;r++)for(const [dx,dy] of [[r,r],[r,0],[0,r],[r,-r],[-r,r],[-r,0],[0,-r],[-r,-r]]){const t={x:k.x+dx,y:k.y+dy};if(clear(t)){spot=t;break;}}if(!spot)throw Error('No open grass near the King for the stray dog.');
+      dog.x=spot.x+.5;dog.y=spot.y+.5;dog.home={x:dog.x,y:dog.y};dog.target=null;dog.wait=99;
       s.fog?.setEnabled?.(false);if(s.worldCamera)s.worldCamera.following=false;s.domesticViews.update(16);s.cameras.main.centerOn(dog.view.x,dog.view.y);return {dog:dog.id,hunter:w.id};});
     await page.waitForTimeout(400);
     const point=await page.evaluate(id=>{const s=window.__game.registry.get('application').scene,g=s.domestic.dogs.get(id),cam=s.cameras.main,r=s.game.canvas.getBoundingClientRect();s.domesticViews.update(16);
