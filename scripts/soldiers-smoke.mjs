@@ -6,6 +6,15 @@ import { placeBlueprint,supplyAndBuild,clickBuilding } from './building-menu-smo
 // idle Train button; with an Armory and a Sword a new Soldier trains and is found through Population too.
 // Close the Army tab and drop its choice (and the map's selection that followed it).
 const closeArmy=page=>page.evaluate(()=>{const s=window.__game.registry.get('application').scene;s.armyPanel.clearPick();s.unitSelection?.set([]);s.armyPanel.toggle(false);});
+// The King fetches and builds the Armory at game speed ×1; how long it takes depends on where the random world left room
+// for the site. On GitHub the two scenarios passed with 130–174 s for this and the rest, and one run ran out of the
+// former 180 s (run 53086599086). A timeout names the site's and the King's state.
+async function built(page,id){
+  try{await page.waitForFunction(id=>window.__game.registry.get('application').scene.buildings.find(b=>b.id===id)?.construction?.state==='complete',id,{timeout:360000});}
+  catch(error){const state=await page.evaluate(id=>{const s=window.__game.registry.get('application').scene,b=s.buildings.find(b=>b.id===id),c=b?.construction;
+    return {site:b?{x:b.x,y:b.y}:null,state:c?.state??null,progress:c?.progress??null,delivered:c?.delivered??null,ready:b?s.constructionSystem.materials.ready(b):null,obstructed:b?{clearing:!!s.constructionSystem.clearing()?.obstructed(b),occupied:s.constructionSystem.occupied(b),people:s.workerSystem.liveWorkers().filter(w=>b.tiles.some(t=>t.x===w.tile.x&&t.y===w.tile.y)).map(w=>({id:w.id,profession:w.profession,state:w.workState,command:w.commandState?.state??null}))}:null,king:{tile:s.character.tile,cargo:s.character.cargo??null,assignment:s.constructionSystem.assignments.get('king')??null,workflow:s.kingLogistics.workflowSiteId??null},stock:{wood:s.inventory.count('wood'),stone:s.inventory.count('stone'),planks:s.inventory.count('planks')},paused:[...(s.pauseManager?.reasons??[])],code:s.gameSettings.worldCode};},id).catch(e=>String(e));
+    throw Error(`the King builds site ${id}: ${String(error?.message??error).split('\n')[0]} ${JSON.stringify(state)}`);}
+}
 export async function soldiersSmoke(context,url,instrument){
   const page=await context.newPage();await instrument?.(page);
   try{
@@ -37,7 +46,7 @@ export async function soldiersSmoke(context,url,instrument){
     // The Armory is built by the King through the same command as "Build with King" (its blueprint may be hidden behind
     // the Barracks roof, so it is not clicked).
     await page.evaluate(id=>{const s=window.__game.registry.get('application').scene;s.constructionSystem.commandKing(s.buildings.find(b=>b.id===id),{fetch:true});},armory.id);
-    await page.waitForFunction(id=>window.__game.registry.get('application').scene.buildings.find(b=>b.id===id)?.construction?.state==='complete',armory.id,{timeout:180000});
+    await built(page,armory.id);
     await clickBuilding(page,barracks.id);await page.locator('#military-details:not([hidden])').waitFor();
     assert.match(await row.locator('.military-reason').textContent(),/1 Sword.*Swordsmith.*Iron/);
     await page.evaluate(a=>{const s=window.__game.registry.get('application').scene;s.foodStorage.deposit(`armory-${a}`,'sword',1);const h=s.workerSystem.liveSubjects().find(w=>!w.arriving&&!['soldier','hauler'].includes(w.profession));if(h&&!s.workerSystem.liveSubjects().some(w=>w.profession==='hauler')){s.workerSystem.jobs.assign(h,'hauler');h.stoneCollection={enabled:false,radius:80};}s.updateInventory();},armory.id);
@@ -92,7 +101,7 @@ export async function recruitsSmoke(context,url,instrument){
     // An Armory with a Bow (dev resources) and a Hauler: Train Archer.
     const armory=await placeBlueprint(page,'armory');
     await page.evaluate(id=>{const s=window.__game.registry.get('application').scene;s.constructionSystem.commandKing(s.buildings.find(b=>b.id===id),{fetch:true});},armory.id);
-    await page.waitForFunction(id=>window.__game.registry.get('application').scene.buildings.find(b=>b.id===id)?.construction?.state==='complete',armory.id,{timeout:180000});
+    await built(page,armory.id);
     await page.evaluate(a=>{const s=window.__game.registry.get('application').scene;s.foodStorage.deposit(`armory-${a}`,'bow',1);s.inventory.add('gold',20);
       if(!s.workerSystem.liveSubjects().some(w=>w.profession==='hauler')){const h=s.workerSystem.liveSubjects().find(w=>!w.arriving&&!['soldier'].includes(w.profession));if(h){s.workerSystem.jobs.assign(h,'hauler');h.stoneCollection={enabled:false,radius:80};}}s.updateInventory?.();},armory.id);
     await clickBuilding(page,barracks.id);await page.locator('#military-details:not([hidden])').waitFor();

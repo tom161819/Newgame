@@ -67,6 +67,9 @@ export class KingLogisticsSystem {
       const goal=this.storage.goals(this.storage.locations.get(`site-${site.id}`))[0];if(goal)actor.command({kind:'move',goal,silent:true});return false;
     }
     if(this.materials.ready(site)){
+      // Point 45: somebody or something is on the site just now. The King keeps the site and asks again (update, every
+      // 500 ms) instead of giving the building up after one refused attempt.
+      if(this.buildAfter&&this.scene.constructionSystem.obstructed(site)){this.scene.setStatus(t('construction.obstructed'));return true;}
       this.workflowSiteId=null;if(this.buildAfter){this.buildAfter=false;return this.scene.constructionSystem.commandKing(site);}
       this.scene.setStatus(t('status.materialsDelivered'));return true;
     }

@@ -5,6 +5,11 @@ Ongoing development belongs in Unreleased and is not shown in the player-facing 
 
 ## [Unreleased]
 
+## [0.151.7] - 2027-01-01
+<!-- version: {"title":"The King waits for a free site","type":"fix","reconstructed":false,"saveVersion":67} -->
+### Fixed
+- Build with King: when somebody walks across the site just as the King brings the last materials, he waits and starts building as soon as the site is free. Before, he gave the building up and stood idle until he was sent again.
+
 ## [0.151.6] - 2026-12-31
 <!-- version: {"title":"Notices and day part follow the language","type":"fix","reconstructed":false,"saveVersion":67} -->
 ### Fixed
