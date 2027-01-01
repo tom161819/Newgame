@@ -51,7 +51,12 @@ export async function materialYardSmoke(context,url,instrument){
     assert.ok(r.stone>=3);assert.ok(r.stages.stone>=1,'the yard stone pile grows');assert.equal(r.texture,`material-pile:stone:${r.stages.stone}`);assert.ok(r.pileImage,'the Quarry pile is drawn');assert.ok(r.hauler>0,'the Hauler carried it');
     // Without the Hauler the Quarry pile grows by the building (and shows a bigger size).
     await page.evaluate(f=>{const s=window.__game.registry.get('application').scene;s.workerSystem.jobs.assign(s.workerSystem.workers.get(f.hauler),'idle');},f);
-    await page.waitForFunction(f=>{const s=window.__game.registry.get('application').scene;return (s.foodStorage.locations.get(f.pile).stock.stone??0)>=6;},f,{timeout:120000});
+    // GitHub run 53097011379 waited these 120 s in vain once (cause unknown; the scenario passed in the six runs before):
+    // a timeout names the Miner's, the pile's and the deposit's state.
+    await page.waitForFunction(f=>{const s=window.__game.registry.get('application').scene;return (s.foodStorage.locations.get(f.pile).stock.stone??0)>=6;},f,{timeout:120000}).catch(async error=>{
+      const state=await page.evaluate(f=>{const s=window.__game.registry.get('application').scene,w=s.workerSystem.workers.get(f.miner),q=s.buildings.find(b=>b.id===f.quarry),d=s.naturalResources?.byId?.get(f.deposit);
+        return {miner:{alive:w?.isAlive,profession:w?.profession,state:w?.workState,task:w?.workTask?.kind??null,message:w?.workMessage??null,cargo:w?.cargo??null,position:w?.position,workplace:w?.assignedWorkplaceId??null},pile:s.foodStorage.locations.get(f.pile)?.stock,yard:s.foodStorage.locations.get(f.yard)?.stock,quarry:q?{type:q.type,depositId:q.depositId??null}:null,deposit:d?{type:d.type,amount:d.natural?.amount??d.amount??null}:null,hauler:s.workerSystem.workers.get(f.hauler)?.profession,day:s.gameTime?.day,night:s.dayNight?.isNight?.(),speed:s.gameSpeed,paused:[...(s.pauseManager?.reasons??[])],code:s.gameSettings.worldCode};},f).catch(e=>String(e));
+      throw Error(`the Quarry pile grows to 6 stone without a Hauler: ${String(error?.message??error).split('\n')[0]} ${JSON.stringify(state)}`);});
     assert.equal(await page.evaluate(f=>{const s=window.__game.registry.get('application').scene;s.gameSpeed=1;s.refreshVisibility();return s.materialPiles.images.get(f.pile).texture.key;},f),'material-pile:stone:2');
     // Look at the yard and the Quarry together for the screenshot.
     await page.evaluate(f=>{const s=window.__game.registry.get('application').scene,a=s.towerViews.get(f.yardBuilding).base,b=s.materialPiles.images.get(f.pile);
