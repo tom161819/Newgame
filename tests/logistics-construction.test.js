@@ -92,6 +92,16 @@ test('N02: Build with King fetches the missing materials, survives Save/Load on 
   until(s,()=>s.character.cargo?.siteId===b.id);const data=snapshot(s);assert.equal(data.kingLogistics.buildAfter,true);
   const r=restore(data);until(r,()=>buildingIsComplete(r.buildings.find(x=>x.id===b.id)));assert.equal(quantity(r,'stone'),20);snapshot(r);
 });
+// Nightly smoke --recruits (run 53086599086): the King brought the last load while a resident crossed the site, the one
+// attempt to start building was refused as obstructed and he stood idle for good.
+test('Build with King waits while somebody stands on the site and starts building once it is free',()=>{
+  const s=scene();s.foodStorage.deposit(starter(s),'stone',30);const b=building(s,'tower',48,43,{blueprint:true});
+  assert.equal(s.constructionSystem.commandKing(b,{fetch:true}),true);const w=s.workerSystem.create({x:b.tiles[0].x,y:b.tiles[0].y});w.stepAside=Infinity;
+  until(s,()=>s.constructionSystem.materials.ready(b)&&!s.character.cargo&&!s.kingLogistics.task);s.simulate(3000);
+  assert.equal(s.constructionSystem.obstructed(b),true);assert.equal(b.construction.workDone,0);assert.equal(s.kingLogistics.workflowSiteId,b.id,'the King keeps the site while it is obstructed');
+  const r=restore(snapshot(s));assert.equal(r.kingLogistics.workflowSiteId,b.id);assert.equal(r.kingLogistics.buildAfter,true);
+  w.stepAside=0;until(s,()=>buildingIsComplete(b));assert.equal(s.kingLogistics.workflowSiteId,null);assert.equal(quantity(s,'stone'),20);snapshot(s);
+});
 test('N02: the Builder carries only while no Hauler is free; two Haulers never share one site booking',()=>{
   const s=scene(),warehouse=building(s,'material_yard',49,45);s.foodStorage.deposit(`yard-${warehouse.id}`,'stone',40);const sites=[building(s,'tower',60,45,{blueprint:true}),building(s,'tower',64,49,{blueprint:true})];
   const a=worker(s,warehouse,{x:53,y:45}),c=worker(s,warehouse,{x:53,y:47}),builder=s.workerSystem.create({x:58,y:47});s.workerSystem.jobs.assign(builder,'builder');
