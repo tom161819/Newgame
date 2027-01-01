@@ -70,10 +70,16 @@ export async function approvedArtSmoke(context,url,instrument){
     await shot('approved-art-vehicles',wv.x,wv.y,2.2);
 
     // ---- Children (dev fill), the night badge in the feed and the Fire Lab fire on the hut.
+    // A wild boar within ten tiles sends a house's children inside for a quarter of a day (ChildrenSystem.checkDanger);
+    // in a random world one sometimes roams by the Castle (GitHub run 53093113376 waited 30 s for three children). This
+    // part is about the children's looks, so the boars do not scare them here.
+    await page.evaluate(()=>{const c=window.__game.registry.get('application').scene.childrenSystem;c.checkDanger=()=>{};c.hidden.clear();});
     await page.evaluate(()=>window.mkDev?.fillChildren?.(4));
     // Children's game loops: three children out play tag (the tunic boy and the braid girl) and hoop (the cap boy); each
     // plays its look's loop in its facing, frame by frame, instead of the key frame.
-    await page.waitForFunction(()=>[...window.__game.registry.get('application').scene.childrenSystem.children.values()].filter(c=>c.state==='out').length>=3,null,{timeout:30000});
+    await page.waitForFunction(()=>[...window.__game.registry.get('application').scene.childrenSystem.children.values()].filter(c=>c.state==='out').length>=3,null,{timeout:30000}).catch(async error=>{
+      const state=await page.evaluate(()=>{const s=window.__game.registry.get('application').scene,c=s.childrenSystem;return {children:[...c.children.values()].map(k=>({state:k.state,house:k.houseId,emergeAt:k.emergeAt??null})),now:c.now(),hidden:[...c.hidden],rest:c.restWindow()??null,season:s.seasons?.season,day:s.gameTime?.day,night:s.dayNight?.isNight?.(),paused:[...(s.pauseManager?.reasons??[])],code:s.gameSettings.worldCode};}).catch(e=>String(e));
+      throw Error(`three children out to play: ${String(error?.message??error).split('\n')[0]} ${JSON.stringify(state)}`);});
     const kids=await page.evaluate(()=>{const s=window.__game.registry.get('application').scene,cs=s.childrenSystem,out=[...cs.children.values()].filter(c=>c.state==='out').slice(0,3);
       const plan=[['boy',0,'tag','child-play:child-boy-tunic:tag'],['girl',0,'tag','child-play:child-girl-braid:tag'],['boy',1,'hoop','child-play:child-boy-cap:hoop']];
       const k=s.character.tile;return out.map((c,i)=>{const [sex,look,kind,key]=plan[i];c.sex=sex;c.look=look;c.x=k.x+1.5+i*.9;c.y=k.y+2.5;c.local=null;c.path=[];
