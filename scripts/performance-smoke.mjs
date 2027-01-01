@@ -4,7 +4,7 @@ import { readFile,writeFile } from 'node:fs/promises';
 // m-vykon-fps (performance-1): FPS and simulation time of a default New Game in the real build, measured by the
 // game's own frame profiler (Dev mode, F8) over 10 s per scenario: the start (×1), a 25-resident village (×1, ×3) and
 // a night in that village. Writes /tmp/perf.json; fails when a scenario's FPS drops more than 20 % below
-// scripts/performance-baseline.json. PERF_WRITE_BASELINE=1 rewrites the baseline from this run.
+// scripts/performance-baseline.json for the place it runs in. PERF_WRITE_BASELINE=1 rewrites that baseline from this run.
 // The village grows like scripts/balance-sim.mjs: tutorial-order blueprints, the game's own simulation step (50 ms).
 const BASELINE=new URL('./performance-baseline.json',import.meta.url),ORDER=['granary','lumberjack_hut','hunting_lodge','fisherman_hut','farmhouse','wheat_field','mill','bakery','house','material_yard','builder_workshop','house','house'];
 const MEASURE_MS=Number(process.env.PERF_MEASURE_MS??10000),TOLERANCE=.2;
@@ -53,10 +53,17 @@ export async function performanceSmoke(context,url,instrument){
     await page.evaluate(async()=>{const s=window.__game.registry.get('application').scene;s.playerPaused=true;for(let t=0;!s.dayNight.isNight();t++){s.simulationStep(50);if(t%2000===0)await new Promise(r=>setTimeout(r,0));}for(let t=0;t<200;t++)s.simulationStep(50);s.refreshVisibility();s.playerPaused=false;});
     results.push(await measure(page,'night ×1',1));
     const report={renderer,measureMs:MEASURE_MS,viewport:page.viewportSize(),results};await writeFile('/tmp/perf.json',JSON.stringify(report,null,2)+'\n');
-    if(process.env.PERF_WRITE_BASELINE){await writeFile(BASELINE,JSON.stringify({note:'performance-1 after-measurement (headless Chrome, software rendering). FPS may drop at most 20 % below these.',renderer,scenarios:Object.fromEntries(results.map(r=>[r.name,{fps:r.fps,frameMsAvg:r.frameMs.avg,simMsAvg:r.groups.sim.avg}]))},null,2)+'\n');console.log('  baseline written');}
-    const baseline=JSON.parse(await readFile(BASELINE,'utf8'));
-    for(const r of results){const b=baseline.scenarios[r.name];if(b)assert.ok(r.fps>=b.fps*(1-TOLERANCE),`${r.name}: ${r.fps} FPS is more than 20 % below the baseline ${b.fps} FPS`);}
-    console.log('PASS performance: start, 25-resident village ×1/×3 and night within 20 % of the FPS baseline (/tmp/perf.json)');
+    // The FPS of one machine says nothing about another: a baseline belongs to where it was measured. `scenarios` is
+    // the first one (Canvas in the development sandbox, 0.96.0); `environments` holds the others, keyed by place and
+    // renderer (github-canvas: the nightly's runner, which has no WebGL). A place without a baseline is only measured.
+    const env=`${process.env.GITHUB_ACTIONS?'github':'local'}-${renderer.toLowerCase()}`,first=env==='local-canvas';
+    if(process.env.PERF_WRITE_BASELINE){const old=JSON.parse(await readFile(BASELINE,'utf8').catch(()=>'{}')),scenarios=Object.fromEntries(results.map(r=>[r.name,{fps:r.fps,frameMsAvg:r.frameMs.avg,simMsAvg:r.groups.sim.avg}]));
+      const next=first?{...old,note:'performance-1 after-measurement (headless Chrome, software rendering). FPS may drop at most 20 % below these.',renderer,scenarios}:{...old,environments:{...old.environments,[env]:{note:`Measured by PERF_WRITE_BASELINE=1 in ${env}.`,scenarios}}};
+      await writeFile(BASELINE,JSON.stringify(next,null,2)+'\n');console.log(`  baseline written (${env})`);}
+    const baseline=JSON.parse(await readFile(BASELINE,'utf8')),expected=first?baseline.scenarios:baseline.environments?.[env]?.scenarios;
+    if(!expected){console.log(`PASS performance: start, 25-resident village ×1/×3 and night measured; no FPS baseline for ${env}, nothing compared (/tmp/perf.json)`);return report;}
+    for(const r of results){const b=expected[r.name];if(b)assert.ok(r.fps>=b.fps*(1-TOLERANCE),`${r.name}: ${r.fps} FPS is more than 20 % below the ${env} baseline ${b.fps} FPS`);}
+    console.log(`PASS performance: start, 25-resident village ×1/×3 and night within 20 % of the ${env} FPS baseline (/tmp/perf.json)`);
     return report;
   }finally{await page.close();for(const p of others)await p.evaluate(()=>window.__game?.loop?.wake?.()).catch(()=>{});}
 }
