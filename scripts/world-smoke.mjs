@@ -16,7 +16,7 @@ export async function worldSmoke(context,url,instrument){
       const near=type=>[...s.resources.values()].map(v=>v.getData('object')).filter(o=>o&&(type==='tree'?o.definition.tree:o.type===type)&&Math.hypot(o.x-50,o.y-50)<=20).length;
       let ford=null;for(let y=1;y<99&&!ford;y++)for(let x=1;x<99&&!ford;x++)if(s.groundGrid[y][x]===5)ford={x,y};
       const zones=[0,0,0,0,0,0];s.grassZones.flat().forEach((z,i)=>{if(s.groundGrid.flat()[i]===0)zones[z]++;});
-      return {counts,shore,bushes:bushes.length,firstBush:bushes[0],waterCell:shore?s.map[shore.y][shore.x]:null,loaded:s.terrain.groundKinds.slice(1).map(k=>k.length),ford,fordCell:ford?s.map[ford.y][ford.x]:null,fordSpeed:ford?s.pathWear.speedMultiplier(s.character,ford):null,zones,reeds:s.reeds.size,code:s.gameSettings.worldCode,startTrees:near('tree'),startStones:near('stone')};
+      return {counts,shore,bushes:bushes.length,firstBush:bushes[0],waterCell:shore?s.map[shore.y][shore.x]:null,loaded:s.terrain.groundKinds.slice(1).map(k=>k.length),ford,fordCell:ford?s.map[ford.y][ford.x]:null,fordSpeed:ford?s.pathWear.speedMultiplier(s.character,ford):null,zones,reeds:s.reeds.size,code:s.gameSettings.worldCode,startTrees:near('tree'),startGrand:[...s.resources.values()].map(v=>v.getData('object')).filter(o=>o?.natural?.grand&&Math.hypot(o.x-50,o.y-50)<=22).length,startStones:near('stone')};
     });
     assert.ok(world.counts[3]>50&&world.counts[4]>50,`river and lake water (${world.counts})`);
     assert.ok(world.counts[1]>30&&world.counts[2]>150,`beaches and a desert (${world.counts})`);
@@ -24,7 +24,9 @@ export async function worldSmoke(context,url,instrument){
     assert.ok(world.counts[5]>10&&world.counts[6]+world.counts[7]>20,`fords and varied banks (${world.counts}, ${world.code})`);
     assert.equal(world.fordCell,0,'a ford can be walked');assert.equal(world.fordSpeed,.6,'more slowly');
     assert.ok(world.zones.filter(n=>n>50).length>=5,`grass zones (${world.zones})`);
-    assert.ok(world.startTrees>=25&&world.startStones>=10,`fair start: ${world.startTrees} trees and ${world.startStones} stones within 20 tiles`);
+    // m-duby: the grand oaks come after the fair start's grove and each takes up to three trees beside it (its 2 × 2
+    // footprint), so a start with exactly 25 trees shows 21–24 of them; a grand oak stands for the trees it replaced.
+    assert.ok(world.startTrees+3*world.startGrand>=25&&world.startStones>=10,`fair start: ${world.startTrees} trees (${world.startGrand} grand oaks) and ${world.startStones} stones within 20 tiles (${world.code})`);
     assert.ok(world.bushes>100,'bushes');assert.equal(world.waterCell,2,'water blocks walking');
     assert.deepEqual(world.loaded,[4,4,4,4,4,4,4],'four tiles for each ground type');
     // Look at the shore with Fog of War off: the deep-water tile is painted as water in the ground layer. The owner's
