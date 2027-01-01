@@ -25,27 +25,27 @@
   },
   "environments": {
     "github-canvas": {
-      "note": "GitHub Actions runner (ubuntu-latest, Canvas: its Chromium has no WebGL), game 0.151.6, full regression run 53082441604 on 1 Jan 2027. One run only: re-measure with PERF_WRITE_BASELINE=1 on the runner if the nightly fails inside its noise.",
+      "note": "GitHub Actions runner (ubuntu-latest, Canvas: its Chromium has no WebGL), game 0.151.6 / 0.151.7, 1 Jan 2027. Runners differ: run 53082441604 gave 40.8 / 16.4 / 29.9 / 27.8 FPS, the deploy run 53098683641 of the same game 34.4 / 11 / 14.7 / 21.7. The baseline is the slower run, so the 20 % limit catches what is slower than the slowest runner seen. Lower an entry when a healthy run measures less (PERF_WRITE_BASELINE=1 on the runner); never raise it from one fast run.",
       "scenarios": {
         "start ×1": {
-          "fps": 40.8,
-          "frameMsAvg": 24.54,
-          "simMsAvg": 1.146
+          "fps": 34.4,
+          "frameMsAvg": 29.05,
+          "simMsAvg": 1.311
         },
         "village ×1": {
-          "fps": 16.4,
-          "frameMsAvg": 61.13,
-          "simMsAvg": 2.735
+          "fps": 11,
+          "frameMsAvg": 90.55,
+          "simMsAvg": 3.867
         },
         "village ×3": {
-          "fps": 29.9,
-          "frameMsAvg": 33.5,
-          "simMsAvg": 4.116
+          "fps": 14.7,
+          "frameMsAvg": 67.96,
+          "simMsAvg": 5.841
         },
         "night ×1": {
-          "fps": 27.8,
-          "frameMsAvg": 35.93,
-          "simMsAvg": 1.245
+          "fps": 21.7,
+          "frameMsAvg": 45.99,
+          "simMsAvg": 1.23
         }
       }
     }
