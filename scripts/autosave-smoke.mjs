@@ -22,8 +22,13 @@ export async function autosaveSmoke(page){
   // The Autosave slot is labelled in Load Game and loads like any save.
   await page.evaluate(()=>window.__game.registry.get('application').openSaves('load'));const row=page.locator('#save-list .save-row.autosave');await row.waitFor();
   assert.equal(await row.locator('.save-badge').textContent(),'Autosave');
+  // Nightly --full, 2 Jan 2027 (first reached in a local chain run): the loaded game plays on at once, and on a slow
+  // machine more than a second of play was counted before this read, so "under 1 s" failed although the interval had
+  // restarted. The interval is now put at 50 s before the load (before, it was near zero anyway, so the check could not
+  // tell a restart from none) and must be under 10 s after it.
+  await page.evaluate(()=>{window.__game.registry.get('application').autosave.elapsed=50000;});
   await row.locator('[data-action="load"]').click();await page.waitForFunction(()=>!document.querySelector('#save-load-dialog').open&&window.__game.registry.get('application').scene?.workerSystem);
-  assert.equal(await page.evaluate(()=>window.__game.registry.get('application').autosave.elapsed<1000),true,'a loaded game restarts the interval');
+  {const elapsed=await page.evaluate(()=>window.__game.registry.get('application').autosave.elapsed);assert.ok(elapsed<10000,`a loaded game restarts the interval (${Math.round(elapsed)} ms counted)`);}
   assert.equal(await page.evaluate(()=>window.__game.registry.get('application').scene.gameTime.day),first.record.state.time.day);
   // Switched OFF: the interval passes without a write.
   await page.locator('#settings-button').click();await page.locator('#autosave-toggle').uncheck();await page.locator('#close-settings').click();
