@@ -24,7 +24,11 @@ async function hoverPoint(page,id){
 // Phaser handles pointer events once a frame: leaving the map and coming back must not land in the same frame (on a slow
 // machine a frame takes 200 ms), or the queued "out" hides the tooltip that the hover has just started.
 const frames=page=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(r)))));
-async function rest(page,id,ms=950,appear=false){
+// Nightly --full, 2 Jan 2027 (GitHub run 53305795429 on main): the Starter Stockpile's tooltip did not come. A resident
+// walking under the pointer takes the hover (units are picked before buildings), and Haulers come and go at the
+// stockpile. A caller that expects the tooltip tries the whole rest up to three times, each with a fresh point.
+async function rest(page,id,ms=950,appear=false){for(let attempt=1;;attempt++){const shown=await restOnce(page,id,ms,appear);if(!appear||shown.visible||attempt>=3)return shown;}}
+async function restOnce(page,id,ms,appear){
   const p=await hoverPoint(page,id);await page.mouse.move(100,22);await frames(page);await page.mouse.move(p.x,p.y);await page.mouse.move(p.x+1,p.y);await page.waitForTimeout(ms);
   // On a slow machine (software rendering, about 5 frames a second) the pointer move and the tooltip arrive late, so a
   // caller that expects the tooltip waits up to 4 s more for it. The "not before 0.4 s" check keeps its exact time.
