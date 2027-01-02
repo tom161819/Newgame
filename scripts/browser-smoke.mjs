@@ -142,7 +142,7 @@ const selected=name=>args.includes('--full')||args.includes(`--${name}`);
 // localStorage changes the game for all that follow (the UI style, the Build menu's category, the open HUD details, the
 // lifted ground and the Dev mode each stopped a later scenario). After each scenario the settings below are compared
 // with what the run started with; a changed one is named in the log ("NOTE --name left …") and put back.
-const GUARDED_SETTINGS=['newgame.terrainLift','newgame.uiStyle','newgame.buildingCategory','newgame.hud.details','newgame.devBalance','newgame.language','newgame.tutorial','newgame.tips','newgame.gameSpeed','newgame.setupCustom'];
+const GUARDED_SETTINGS=['newgame.terrainLift','newgame.uiStyle','newgame.buildingCategory','newgame.hud.details','newgame.devBalance','newgame.language','newgame.tutorial','newgame.tips','newgame.gameSpeed','newgame.setupCustom','newgame.nightSpeed','newgame.notices.muted','newgame.notices.collapsed'];
 let settingsGuard=null;
 async function step(name,run){
   if(!selected(name))return;if(!keepGoing){await run();await settingsGuard?.(name);return;}
