@@ -35,7 +35,9 @@ The scheduled nightly of 1 Jan 2027 (run 53122530412, main `e64c5f9`) passed 62 
 None.
 
 ## Testing
-On the 0.151.7 build, in this sandbox (slower than GitHub): the five UI scenarios in a row PASS after the fix (two of them failed before it, every time); the shared-page chain `--ledger … --event-feed` PASS, then on to `--minerals` PASS with the feed fix. See the plan task's comments for how far the chain got after the forestry fix. A whole local `--full --keep-going` run is of little use past the first shared-page failure: everything after it fails in a row.
+- **`Full browser regression (nightly)` run 53298255833 on this branch (`58b4582`): green from start to end in 61 minutes, 160 PASS lines, the first whole green run since November.** Thirteen manual runs before it each stopped one step further (listed above).
+- One green run is not proof against the random ones: `thieves` is not understood, and `dog`, `decorations`, `building-tooltip` got retries without a proven cause.
+- Locally on the 0.151.7 build: `npm test` 1548/1548; the shared-page chain (`--ledger` … `--building-unlocks`) green on Canvas; the end of the suite with the archive checks green; each fix alone or in its sequence as noted above.
 
 ## Notes for the next agent
 - The scenarios from `--ledger` on share one page and one long game; a subset of them behaves differently from the chain (`--hud-cargo --minimap --event-feed` alone fails in `hud-cargo`). Reproduce with the chain from `--ledger`, without `--keep-going`.
