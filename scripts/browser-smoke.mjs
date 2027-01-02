@@ -162,6 +162,7 @@ const server=createServer(async(req,res)=>{
     res.setHeader('Content-Type',mime[path.extname(file)]??'application/octet-stream');createReadStream(file).pipe(res);
   }catch{res.writeHead(404).end();}
 });
+server.keepAliveTimeout=120000;server.headersTimeout=125000;
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin=`http://127.0.0.1:${server.address().port}`;
 async function runSmoke(){let browser;
@@ -195,7 +196,10 @@ try{
   const instrument=async p=>{
     p.on('pageerror',e=>errors.push(e.message));p.on('response',r=>{if(r.status()>=400)errors.push(`${r.status()} ${r.url()}`);});
     // Instrument the served copy only; no test globals are shipped in the game.
-    await p.route('**/assets/index-*.js',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace(/new ([\w$]+)\.Game\(/,'window.__game = new $1.Game(')});});
+    // Nightly --full, 2 Jan 2027 (GitHub run 53284680893, after 74 scenarios): `route.fetch: read ECONNRESET`. The fetch
+    // reuses a kept-alive connection that this script's server had just closed (Node closes idle ones after 5 s). The
+    // server now keeps them for two minutes and the fetch is tried three times.
+    await p.route('**/assets/index-*.js',async route=>{let response;for(let attempt=1;;attempt++){try{response=await route.fetch();break;}catch(error){if(attempt>=3)throw error;await new Promise(resolve=>setTimeout(resolve,300));}}await route.fulfill({response,body:(await response.text()).replace(/new ([\w$]+)\.Game\(/,'window.__game = new $1.Game(')});});
   };
   await page.addInitScript(()=>{let state=77123;Math.random=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/2**32);});
   await instrument(page);await page.goto(origin+base);
