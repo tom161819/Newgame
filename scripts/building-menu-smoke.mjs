@@ -139,7 +139,10 @@ export async function supplyAndBuild(page,{id,point}){
     if(await page.evaluate(()=>!!document.querySelector('dialog[open]')))await page.keyboard.press('Escape');
   }
   assert.equal(await page.locator('#construction-deliver').count(),0);assert.equal(await page.locator('#construction-king-work').isDisabled(),false);await page.locator('#construction-king-work').click();await page.locator('#close-construction').click();
-  await page.waitForFunction(id=>{const s=window.__game.registry.get('application').scene,b=s.buildings.find(b=>b.id===id);return s.constructionSystem.materials.ready(b)&&s.kingLogistics.workflowSiteId==null&&s.constructionSystem.assignments.get('king')?.siteId===id;},id,{timeout:120000});
+  await page.waitForFunction(id=>{const s=window.__game.registry.get('application').scene,b=s.buildings.find(b=>b.id===id);return s.constructionSystem.materials.ready(b)&&s.kingLogistics.workflowSiteId==null&&s.constructionSystem.assignments.get('king')?.siteId===id;},id,{timeout:120000}).catch(async error=>{
+    // Nightly --full, 2 Jan 2027: a timeout here (once locally in --stables) names the site, the King and the stores.
+    const state=await page.evaluate(id=>{const s=window.__game.registry.get('application').scene,b=s.buildings.find(b=>b.id===id),k=s.character;return {building:b?{type:b.type,state:b.construction?.state??null,supply:b.materialSupply??null,ready:s.constructionSystem.materials.ready(b)}:null,king:{tile:k?.tile??null,cargo:k?.cargo??null,moving:!!(k?.nextTile||k?.path?.length),workflow:s.kingLogistics?.workflowSiteId??null,assignment:s.constructionSystem.assignments.get('king')??null,hp:k?.health??null},stock:Object.fromEntries(Object.keys(b?.materialSupply?.required??{}).map(r=>[r,s.inventory.count(r)])),dialogs:[...document.querySelectorAll('dialog[open]')].map(d=>d.id),paused:[...(s.pauseManager?.reasons??[])],speed:s.gameSpeed,day:s.gameTime?.day};},id).catch(e=>String(e));
+    throw Error(`the King carries the materials to site ${id} and starts building: ${String(error?.message??error).split('\n')[0]} ${JSON.stringify(state)}`);});
   await page.waitForFunction(id=>window.__game.registry.get('application').scene.buildings.find(b=>b.id===id)?.construction?.state==='complete',id,{timeout:65000});
   console.log(`PASS physical construction and material delivery for site ${id}`);
 }
