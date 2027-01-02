@@ -11,7 +11,9 @@ async function hoverPoint(page,id){
   // An exposed point of the building (like clickBuilding), camera centred on it, then the screen position.
   return page.evaluate(async id=>{
     const s=window.__game.registry.get('application').scene,b=s.buildings.find(b=>b.id===id),height=b.definition?.visualHeight??60;let world=null;
-    for(const tile of b.tiles??[{x:b.x,y:b.y}]){for(let lift=8;lift<=height&&!world;lift+=8){const x=s.map.length*32+(tile.x-tile.y)*32,y=128+(tile.x+tile.y+1)*16-lift,h=(x-s.map.length*32)/32,v=(y-128)/16,hit=s.pickInteraction(x,y,{x:Math.floor((v+h)/2),y:Math.floor((v-h)/2)});if(hit?.kind==='building'&&hit.object.id===id)world={x,y};}if(world)break;}
+    // Nightly --full, 2 Jan 2027: people walking past can cover every tried spot for a moment (units are picked before
+    // buildings; seen once locally), so the search is repeated for up to 6 s before it gives up.
+    for(let tries=0;tries<25&&!world;tries++){if(tries)await new Promise(r=>setTimeout(r,250));for(const tile of b.tiles??[{x:b.x,y:b.y}]){for(let lift=8;lift<=height&&!world;lift+=8){const x=s.map.length*32+(tile.x-tile.y)*32,y=128+(tile.x+tile.y+1)*16-lift,h=(x-s.map.length*32)/32,v=(y-128)/16,hit=s.pickInteraction(x,y,{x:Math.floor((v+h)/2),y:Math.floor((v-h)/2)});if(hit?.kind==='building'&&hit.object.id===id)world={x,y};}if(world)break;}}
     if(!world)throw Error(`No exposed surface for building ${id}.`);
     s.worldCamera.following=false;s.cameras.main.setZoom(.9).centerOn(world.x,world.y);s.cameras.main.preRender();await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
     const c=s.cameras.main,r=s.game.canvas.getBoundingClientRect();return {x:r.left+((world.x-c.worldView.x)*c.zoom)*r.width/c.width,y:r.top+((world.y-c.worldView.y)*c.zoom)*r.height/c.height};

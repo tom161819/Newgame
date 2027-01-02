@@ -127,7 +127,18 @@ export async function chooseBlueprintSite(page,type,refused=[]){
 }
 export async function supplyAndBuild(page,{id,point}){
   // There is no Deliver Materials button: Build with King first carries the missing materials, then builds.
-  await clickBuilding(page,id);await page.locator('#construction-dialog[open]').waitFor();assert.equal(await page.locator('#construction-deliver').count(),0);assert.equal(await page.locator('#construction-king-work').isDisabled(),false);await page.locator('#construction-king-work').click();await page.locator('#close-construction').click();
+  // Nightly --full, 2 Jan 2027 (run 53244235262, --building-tooltip): once the click on a fresh site opened no
+  // construction window within 30 s. clickBuilding picks an exposed spot first and clicks after; a villager or an animal
+  // walking through takes the click in between (units are picked before buildings). The click is tried three times; a
+  // window the stray click opened is closed with Escape first; the last timeout names what is open and under the spot.
+  for(let attempt=1;;attempt++){
+    await clickBuilding(page,id);
+    if(await page.locator('#construction-dialog[open]').waitFor({timeout:attempt<3?5000:30000}).then(()=>true,error=>{if(attempt<3)return false;throw error;}).catch(async error=>{
+      const state=await page.evaluate(id=>{const s=window.__game.registry.get('application').scene,b=s.buildings.find(b=>b.id===id);return {building:b?{type:b.type,state:b.construction?.state??null,tiles:b.tiles}:null,dialogs:[...document.querySelectorAll('dialog[open]')].map(d=>d.id),paused:[...(s.pauseManager?.reasons??[])],king:s.character?.tile??null};},id).catch(e=>String(e));
+      throw Error(`the construction window opens on a click on site ${id}: ${String(error?.message??error).split('\n')[0]} ${JSON.stringify(state)}`);}))break;
+    if(await page.evaluate(()=>!!document.querySelector('dialog[open]')))await page.keyboard.press('Escape');
+  }
+  assert.equal(await page.locator('#construction-deliver').count(),0);assert.equal(await page.locator('#construction-king-work').isDisabled(),false);await page.locator('#construction-king-work').click();await page.locator('#close-construction').click();
   await page.waitForFunction(id=>{const s=window.__game.registry.get('application').scene,b=s.buildings.find(b=>b.id===id);return s.constructionSystem.materials.ready(b)&&s.kingLogistics.workflowSiteId==null&&s.constructionSystem.assignments.get('king')?.siteId===id;},id,{timeout:120000});
   await page.waitForFunction(id=>window.__game.registry.get('application').scene.buildings.find(b=>b.id===id)?.construction?.state==='complete',id,{timeout:65000});
   console.log(`PASS physical construction and material delivery for site ${id}`);
