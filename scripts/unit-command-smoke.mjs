@@ -31,9 +31,14 @@ export async function unitCommandSmoke(page){
  p=await screen(fixture.ids[1]);await page.mouse.click(p.x,p.y);await page.waitForFunction(id=>window.__game.registry.get('application').scene.unitPanel.unit?.id===id,fixture.ids[1]);assert.equal(await page.locator('#unit-name').textContent(),await name(fixture.ids[1]),'a click on another villager switches the detail');
  await page.keyboard.press('Escape');await page.locator('#unit-dialog:not([open])').waitFor({state:'attached'});
  for(const zoom of [.65,1.3]){
-  await page.evaluate(zoom=>{const s=window.__game.registry.get('application').scene;s.unitSelection.clear();s.cameras.main.setZoom(zoom);s.cameras.main.preRender();},zoom);
+  // Nightly --full, 2 Jan 2027: in the chain the camera had moved since the start, and at zoom 1.3 the upper corner of
+  // the box lay under the top bar (#inventory-items), so the drag never reached the map and nobody was selected. The
+  // camera is centred on the three villagers before each box.
+  await page.evaluate(({zoom,ids})=>{const s=window.__game.registry.get('application').scene,v=ids.map(id=>s.workerSystem.workers.get(id).view);s.unitSelection.clear();s.worldCamera.following=false;s.worldCamera.panTarget=null;s.cameras.main.setZoom(zoom).centerOn(v.reduce((n,p)=>n+p.x,0)/v.length,v.reduce((n,p)=>n+p.y,0)/v.length);s.cameras.main.preRender();},{zoom,ids:fixture.ids});
   const points=await Promise.all(fixture.ids.map(id=>screen(id,true))),a={x:Math.min(...points.map(p=>p.x))-24*zoom,y:Math.min(...points.map(p=>p.y))-32*zoom},b={x:Math.max(...points.map(p=>p.x))+24*zoom,y:Math.max(...points.map(p=>p.y))+8*zoom};
-  await page.mouse.move(a.x,a.y);await page.mouse.down();await page.mouse.move(b.x,b.y,{steps:8});await page.mouse.up();assert.deepEqual((await page.evaluate(()=>[...window.__game.registry.get('application').scene.unitSelection.ids])).sort(),[...fixture.ids].sort());
+  await page.mouse.move(a.x,a.y);await page.mouse.down();await page.mouse.move(b.x,b.y,{steps:8});await page.mouse.up();
+  await page.waitForFunction(n=>window.__game.registry.get('application').scene.unitSelection.ids.size>=n,fixture.ids.length,{timeout:5000}).catch(()=>{});
+  assert.deepEqual((await page.evaluate(()=>[...window.__game.registry.get('application').scene.unitSelection.ids])).sort(),[...fixture.ids].sort(),`a box drawn at zoom ${zoom} selects the three villagers ${JSON.stringify(await page.evaluate(({a,b})=>{const at=p=>{const e=document.elementFromPoint(p.x,p.y);return e?`${e.tagName}#${e.id}.${String(e.className).slice(0,40)}`:null;},r=document.querySelector('canvas').getBoundingClientRect(),s=window.__game.registry.get('application').scene;return {a,b,atA:at(a),atB:at(b),canvas:[r.x,r.y,r.width,r.height],window:[innerWidth,innerHeight],dialogs:[...document.querySelectorAll('dialog[open]')].map(d=>d.id),buildMode:!!s.buildMode,tool:s.rockMiningTool?.active?.()??null,pavement:s.pavementTool?.active?.()??null};},{a,b}))}`);
  }
  const kingBefore=await page.evaluate(()=>window.__game.registry.get('application').scene.character.tile);
  await page.evaluate(id=>{window.__commandFirst=id;},fixture.ids[0]);

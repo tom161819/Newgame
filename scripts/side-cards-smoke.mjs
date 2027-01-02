@@ -5,8 +5,11 @@ import assert from 'node:assert/strict';
 // the owner's style and the four starting styles.
 export async function sideCardsSmoke(context,url,instrument){
   const page=await context.newPage();await instrument?.(page);
+  // Nightly --full, 2 Jan 2027: the last style tried (Stone castle, buildings bar on top) stayed in the browser for the
+  // scenarios after this one; the style the run came with is put back.
+  let kept=null;
   try{
-    await page.goto(url);await page.locator('#new-game:not([disabled])').click();await page.locator('#setup-world-code').fill('MKW6-1555155555555555-1');await page.locator('#start-game').click();
+    await page.goto(url);kept=await page.evaluate(()=>localStorage.getItem('newgame.uiStyle'));await page.locator('#new-game:not([disabled])').click();await page.locator('#setup-world-code').fill('MKW6-1555155555555555-1');await page.locator('#start-game').click();
     await page.waitForFunction(()=>window.__game?.registry.get('application').scene?.sideCards);
     await page.locator('#help-dialog').waitFor({timeout:10000});await page.evaluate(()=>{const d=document.querySelector('#help-dialog');if(d)d.open=false;});
     const open=()=>page.evaluate(()=>({policy:!document.querySelector('#policy-card').hidden,population:document.querySelector('#population-panel').classList.contains('open'),employment:!document.querySelector('#employment-panel').hidden}));
@@ -33,5 +36,5 @@ export async function sideCardsSmoke(context,url,instrument){
     await page.evaluate(()=>{const s=window.__game.registry.get('application').scene;s.employmentPanel.close();s.employmentPanel.open();});assert.equal(await select.inputValue(),'5');
     await page.evaluate(tax=>window.__game.registry.get('application').scene.policy.set('tax',tax),tax);
     console.log('PASS Side cards: Kingdom Policy – Population – Employments on one edge in all five styles, one card open at a time, the Policy card and the Castle panel share the policy, Employments is the Castle window');
-  }finally{await page.close();}
+  }finally{await page.evaluate(v=>{if(v==null)localStorage.removeItem('newgame.uiStyle');else localStorage.setItem('newgame.uiStyle',v);},kept).catch(()=>{});await page.close();}
 }

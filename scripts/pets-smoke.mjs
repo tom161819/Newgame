@@ -14,7 +14,12 @@ export async function petsSmoke(context,url,instrument){
     assert.ok(store.rats>=34,`Many rats after sixteen days (${store.rats})`);
     // A stray arrives next to the castle (moved into view for the click).
     const target=await page.evaluate(()=>{const s=window.__game.registry.get('application').scene,d=s.domestic;d.nextStrayAt=0;d.update(16);const cat=[...d.cats.values()].find(c=>c.state==='stray');
-      cat.x=s.character.tile.x+2.5;cat.y=s.character.tile.y+2.5;cat.home={x:cat.x,y:cat.y};cat.target=null;cat.wait=99;s.fog?.setEnabled?.(false);if(s.worldCamera)s.worldCamera.following=false;s.domesticViews.update(16);s.cameras.main.centerOn(cat.view.x,cat.view.y);return cat.id;});
+      // Nightly --full, 2 Jan 2027 (GitHub run 53263763217: the click opened no window): two tiles below the King a grove
+      // grows in this world since the fair start, and the click took a tree in front of the cat, as for the stray dog
+      // (--dog). Until this run the scenario ran on lifted ground left on by --performance, where the cat was in the clear.
+      const k=s.character.tile,things=[...s.resources.values()].map(v=>v.getData('object')).filter(Boolean),clear=t=>s.map[t.y]?.[t.x]===0&&!things.some(o=>Math.hypot(o.x-t.x,o.y-t.y)<4)&&!s.buildings.some(b=>Math.hypot(b.x-t.x,b.y-t.y)<6);
+      let spot=null;for(let r=2;r<=10&&!spot;r++)for(const [dx,dy] of [[r,r],[r,0],[0,r],[r,-r],[-r,r],[-r,0],[0,-r],[-r,-r]]){const t={x:k.x+dx,y:k.y+dy};if(clear(t)){spot=t;break;}}if(!spot)throw Error('No open grass near the King for the stray cat.');
+      cat.x=spot.x+.5;cat.y=spot.y+.5;cat.home={x:cat.x,y:cat.y};cat.target=null;cat.wait=99;s.fog?.setEnabled?.(false);if(s.worldCamera)s.worldCamera.following=false;s.domesticViews.update(16);s.cameras.main.centerOn(cat.view.x,cat.view.y);return cat.id;});
     await page.waitForTimeout(400);
     const point=await page.evaluate(id=>{const s=window.__game.registry.get('application').scene,c=s.domestic.cats.get(id),cam=s.cameras.main,r=s.game.canvas.getBoundingClientRect();s.domesticViews.update(16);
       return {x:r.left+(c.view.x-cam.worldView.x)*cam.zoom*(r.width/s.game.canvas.width),y:r.top+(c.view.y-6-cam.worldView.y)*cam.zoom*(r.height/s.game.canvas.height)};},target);

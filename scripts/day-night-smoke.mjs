@@ -42,6 +42,10 @@ export async function dayNightSmoke(context,url,instrument){
     const before=await state();await page.locator('#skip-to-dawn').click();
     await page.waitForFunction(day=>{const s=window.__game.registry.get('application').scene;return s.gameTime.day>day&&s.dayNight.part()!=='night';},before.day,{timeout:120000});
     const dawn=await state();assert.notEqual(dawn.part,'night');assert.equal(dawn.skip,false);
+    // Nightly --full, 2 Jan 2027 (GitHub run 53267599982): the game drops `skipping` when the next frame asks for the
+    // night's speed (DayNightSystem.speed), one frame after the step that crossed the dawn; at 11 frames a second this
+    // read came before that frame. Up to 5 s for it.
+    await page.waitForFunction(()=>!window.__game.registry.get('application').scene.dayNight.skipping,null,{timeout:5000}).catch(()=>{});
     const after=await page.evaluate(()=>window.__game.registry.get('application').scene.dayNight.skipping);assert.equal(after,false,'skip stops at dawn');
     console.log(`PASS Day and night N1: dawn → day → dusk → night (light map, sight a third away from light, ${kept.length} source(s) in the castle light keep it, Skip to dawn shown) → Skip to dawn ends at dawn of day ${dawn.day}; ${fps.toFixed(0)} FPS at night`);
   }finally{await page.close();}

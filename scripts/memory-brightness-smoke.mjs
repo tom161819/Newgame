@@ -21,9 +21,16 @@ export async function memoryBrightnessSmoke(page,{screenshot=null}={}){
   const sum=p=>p[0]+p[1]+p[2],shots=[];
   const shot=async value=>{if(!screenshot)return;const path=screenshot.replace(/(\.png)?$/,`-${value}.png`);await page.locator("#close-settings").click();await page.waitForTimeout(400);await page.screenshot({path});shots.push(path);await page.locator('#settings-button').click();};
   // #126: the real canvas pixels of a remembered rock are muted like the ground around it; a rock in sight stays lit.
-  await set(30);const rockPixels=await page.evaluate(()=>{const s=window.__game.registry.get('application').scene,c=s.cameras.main,ctx=s.game.canvas.getContext('2d');if(!ctx)return null;
+  // Nightly --full, 2 Jan 2027 (GitHub run 53279105392, the first to get here; Canvas only, so never seen on WebGL): no
+  // remembered rock was on screen. The camera stood wherever the scenario before left it; it is now put halfway
+  // between the King and the remembered patch 28 tiles east of him, the pixels are read after two frames and the
+  // camera goes back. SMOKE_RENDERER=canvas reproduces it locally.
+  await set(30);const rockPixels=await page.evaluate(async tiles=>{const s=window.__game.registry.get('application').scene,c=s.cameras.main,ctx=s.game.canvas.getContext('2d');if(!ctx)return null;
+    const kept={following:s.worldCamera.following,zoom:c.zoom,x:c.scrollX,y:c.scrollY},mid={x:(tiles.king.x+tiles.remembered.x)/2,y:(tiles.king.y+tiles.remembered.y)/2};
+    s.worldCamera.following=false;s.worldCamera.panTarget=null;c.setZoom(.8).centerOn(s.map.length*32+(mid.x-mid.y)*32,128+(mid.x+mid.y+1)*16);c.preRender();s.refreshVisibility();await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
     const read=img=>{const b=img.getBounds(),x=Math.round((b.centerX-c.worldView.x)*c.zoom),y=Math.round((b.centerY-c.worldView.y)*c.zoom);if(x<320||y<0||x>=c.width||y>=c.height)return null;const d=ctx.getImageData(x,y,1,1).data;return d[0]+d[1]+d[2];};
-    const out={1:[],2:[]};for(const [k,img]of s.terrain.tiles){const [x,y]=k.split(',').map(Number),state=s.fog.displayState({x,y}),v=img.visible?read(img):null;if(v!==null&&out[state])out[state].push(v);}return out;});
+    const out={1:[],2:[]};for(const [k,img]of s.terrain.tiles){const [x,y]=k.split(',').map(Number),state=s.fog.displayState({x,y}),v=img.visible?read(img):null;if(v!==null&&out[state])out[state].push(v);}
+    c.setZoom(kept.zoom);c.setScroll(kept.x,kept.y);s.worldCamera.following=kept.following;c.preRender();s.refreshVisibility();return out;},tiles);
   const avg=a=>Math.round(a.reduce((x,y)=>x+y,0)/a.length);
   if(rockPixels){assert.ok(rockPixels[1].length&&rockPixels[2].length,`rocks on screen in sight and remembered ${JSON.stringify(rockPixels)}`);
     assert.ok(avg(rockPixels[1])*2<avg(rockPixels[2]),`remembered rocks are not lit like rocks in sight ${JSON.stringify(rockPixels)}`);}

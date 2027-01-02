@@ -138,9 +138,15 @@ const currentOnly=args.includes('--current-only');
 // on the shared main page may then start from an unusual state: re-run a failed one alone with its own flag.
 const keepGoing=args.includes('--keep-going'),failures=[];
 const selected=name=>args.includes('--full')||args.includes(`--${name}`);
+// Nightly --full, 2 Jan 2027: every scenario shares one browser context, so a setting one of them leaves in
+// localStorage changes the game for all that follow (the UI style, the Build menu's category, the open HUD details, the
+// lifted ground and the Dev mode each stopped a later scenario). After each scenario the settings below are compared
+// with what the run started with; a changed one is named in the log ("NOTE --name left …") and put back.
+const GUARDED_SETTINGS=['newgame.terrainLift','newgame.uiStyle','newgame.buildingCategory','newgame.hud.details','newgame.devBalance','newgame.language','newgame.tutorial','newgame.tips','newgame.gameSpeed','newgame.setupCustom','newgame.nightSpeed','newgame.notices.muted','newgame.notices.collapsed'];
+let settingsGuard=null;
 async function step(name,run){
-  if(!selected(name))return;if(!keepGoing)return run();
-  const started=Date.now();try{await run();}catch(error){failures.push(name);console.log(`FAIL --${name} (${Math.round((Date.now()-started)/1000)} s): ${String(error?.message??error).split('\n')[0].slice(0,300)}`);}
+  if(!selected(name))return;if(!keepGoing){await run();await settingsGuard?.(name);return;}
+  const started=Date.now();try{await run();await settingsGuard?.(name);}catch(error){failures.push(name);console.log(`FAIL --${name} (${Math.round((Date.now()-started)/1000)} s): ${String(error?.message??error).split('\n')[0].slice(0,1500)}`);}
 }
 if(!currentOnly)await stageArchivedSnapshots({source:path.join(root,'public/versions'),target:path.join(dist,'versions')});
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp'};
@@ -156,6 +162,7 @@ const server=createServer(async(req,res)=>{
     res.setHeader('Content-Type',mime[path.extname(file)]??'application/octet-stream');createReadStream(file).pipe(res);
   }catch{res.writeHead(404).end();}
 });
+server.keepAliveTimeout=120000;server.headersTimeout=125000;
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const origin=`http://127.0.0.1:${server.address().port}`;
 async function runSmoke(){let browser;
@@ -170,17 +177,29 @@ try{
   // the lift on again.
   await context.addInitScript(()=>{try{if(!localStorage.getItem('newgame.terrainLift'))localStorage.setItem('newgame.terrainLift','off');}catch{}});
   await context.addInitScript(()=>{try{if(!localStorage.getItem('newgame.setupCustom'))localStorage.setItem('newgame.setupCustom','open');if(!localStorage.getItem('newgame.tutorial'))localStorage.setItem('newgame.tutorial','off');if(!localStorage.getItem('newgame.tips'))localStorage.setItem('newgame.tips','off');}catch{}});
+  {const probe=async(fn,arg)=>{const p=await context.newPage();try{await p.goto(origin+base+'versions/catalog.json');return await p.evaluate(fn,arg);}finally{await p.close();}};
+    // The game writes its defaults (style, language, folded details) on its first load; the start is read after that.
+    {const p=await context.newPage();try{await p.goto(origin+base);await p.waitForFunction(()=>!!window.__game,null,{timeout:30000}).catch(()=>{});}finally{await p.close();}}
+    const kept=await probe(keys=>Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),GUARDED_SETTINGS);
+    settingsGuard=async name=>{const left=await probe(kept=>{const left={};for(const [k,v] of Object.entries(kept)){const now=localStorage.getItem(k);if(now!==v){left[k]=now;if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v);}}return left;},kept).catch(()=>({}));
+      if(Object.keys(left).length)console.log(`NOTE --${name} left ${Object.entries(left).map(([k,v])=>`${k}=${v==null?'(removed)':String(v).slice(0,60)}`).join(', ')}; put back`);};}
   // m-uroven-kralovstvi: the scenarios were written before buildings and the population cap followed the Castle level
   // (GameScene sets scene.kingdomRanks=true; the game has no switch for it), so they run with the ranks off, like the
   // Test map. The assignment is caught on its way to the scene; nothing is added to the game. SMOKE_RANKS=on keeps them.
   // A restarted scene (Load, New Game) is the same object and assigns true again, so its own property ignores every write.
   if(process.env.SMOKE_RANKS!=='on')await context.addInitScript(()=>{Object.defineProperty(Object.prototype,'kingdomRanks',{configurable:true,get(){return undefined;},set(){Object.defineProperty(this,'kingdomRanks',{get(){return false;},set(){},configurable:true,enumerable:true});}});});
   // E3: the smokes were written for the Getting started window after New Game; the arrow tutorial has its own smoke.
+  // SMOKE_RENDERER=canvas runs the game on Canvas, as on GitHub's runners (no WebGL there): some checks read the
+  // canvas pixels and run only then (--fog-brightness).
+  if(process.env.SMOKE_RENDERER)await context.addInitScript(r=>{try{localStorage.setItem('newgame.renderer',r);}catch{}},process.env.SMOKE_RENDERER);
   if(process.env.SMOKE_UI_STYLE)await context.addInitScript(style=>{try{localStorage.setItem('newgame.uiStyle',style);}catch{}},process.env.SMOKE_UI_STYLE);page.on('request',request=>requests.push(request.url()));
   const instrument=async p=>{
     p.on('pageerror',e=>errors.push(e.message));p.on('response',r=>{if(r.status()>=400)errors.push(`${r.status()} ${r.url()}`);});
     // Instrument the served copy only; no test globals are shipped in the game.
-    await p.route('**/assets/index-*.js',async route=>{const response=await route.fetch();await route.fulfill({response,body:(await response.text()).replace(/new ([\w$]+)\.Game\(/,'window.__game = new $1.Game(')});});
+    // Nightly --full, 2 Jan 2027 (GitHub run 53284680893, after 74 scenarios): `route.fetch: read ECONNRESET`. The fetch
+    // reuses a kept-alive connection that this script's server had just closed (Node closes idle ones after 5 s). The
+    // server now keeps them for two minutes and the fetch is tried three times.
+    await p.route('**/assets/index-*.js',async route=>{let response;for(let attempt=1;;attempt++){try{response=await route.fetch();break;}catch(error){if(attempt>=3)throw error;await new Promise(resolve=>setTimeout(resolve,300));}}await route.fulfill({response,body:(await response.text()).replace(/new ([\w$]+)\.Game\(/,'window.__game = new $1.Game(')});});
   };
   await page.addInitScript(()=>{let state=77123;Math.random=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/2**32);});
   await instrument(page);await page.goto(origin+base);
@@ -227,6 +246,12 @@ try{
   await page.waitForFunction(()=>window.__game?.registry.get('application').scene?.kingLogistics);
   // A New Game from the setup opens Getting started once (0.9.3); the scenario below starts with it closed.
   await page.locator('#help-dialog').waitFor({timeout:10000});await page.evaluate(()=>{const d=document.querySelector('#help-dialog');if(d)d.open=false;});assert.equal(await page.locator('#help-dialog').evaluate(d=>d.open),false);
+  // Nightly --full, 2 Jan 2027 (GitHub run 53271183872, the first to get past --kingdom-bar): the game on this shared
+  // page was started above and then played on by itself for the 38 minutes the about eighty scenarios below take on
+  // their own pages: nineteen game days without food or a Castle. --ledger and the scenarios after it were written for
+  // a game a few seconds old (--smelting found no two residents for the Smelter). The shared game now waits, paused,
+  // until its first scenario.
+  await page.evaluate(()=>window.__game.registry.get('application').scene.pauseManager.set('smoke-own-pages',true));
   await step('getting-started',()=>gettingStartedSmoke(context,origin+base,instrument));
   await step('building-costs',()=>buildingCostsSmoke(context,origin+base,instrument));
   await step('e2',()=>quickStartSmoke(context,origin+base,instrument));
@@ -295,6 +320,7 @@ try{
   await step('fire',()=>fireSmoke(context,origin+base,instrument));
   await step('overview',()=>kingdomOverviewSmoke(context,origin+base,instrument));
   await step('kingdom-bar',()=>kingdomBarSmoke(context,origin+base,instrument));
+  await page.evaluate(()=>window.__game.registry.get('application').scene.pauseManager.set('smoke-own-pages',false));
   await step('ledger',()=>ledgerSmoke(page));
   await step('smelting',()=>smeltingSmoke(page));
   await step('military',()=>militarySmoke(page));
