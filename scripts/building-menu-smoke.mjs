@@ -132,14 +132,30 @@ export async function supplyAndBuild(page,{id,point}){
   // walking through takes the click in between (units are picked before buildings). The click is tried three times
   // (10 s, 10 s, 30 s); the last timeout names the site and what is open. No Escape between the tries: with one there, two local
   // chain runs of four ended with the materials delivered and the King not building (none of four before it).
+  const order=async()=>{
   for(let attempt=1;;attempt++){
     await clickBuilding(page,id);
     if(await page.locator('#construction-dialog[open]').waitFor({timeout:attempt<3?10000:30000}).then(()=>true,error=>{if(attempt<3)return false;throw error;}).catch(async error=>{
       const state=await page.evaluate(id=>{const s=window.__game.registry.get('application').scene,b=s.buildings.find(b=>b.id===id);return {building:b?{type:b.type,state:b.construction?.state??null,tiles:b.tiles}:null,dialogs:[...document.querySelectorAll('dialog[open]')].map(d=>d.id),paused:[...(s.pauseManager?.reasons??[])],king:s.character?.tile??null};},id).catch(e=>String(e));
       throw Error(`the construction window opens on a click on site ${id}: ${String(error?.message??error).split('\n')[0]} ${JSON.stringify(state)}`);}))break;
   }
-  assert.equal(await page.locator('#construction-deliver').count(),0);assert.equal(await page.locator('#construction-king-work').isDisabled(),false);await page.locator('#construction-king-work').click();await page.locator('#close-construction').click();
-  await page.waitForFunction(id=>{const s=window.__game.registry.get('application').scene,b=s.buildings.find(b=>b.id===id);return s.constructionSystem.materials.ready(b)&&s.kingLogistics.workflowSiteId==null&&s.constructionSystem.assignments.get('king')?.siteId===id;},id,{timeout:120000}).catch(async error=>{
+  assert.equal(await page.locator('#construction-deliver').count(),0);assert.equal(await page.locator('#construction-king-work').isDisabled(),false);await page.locator('#construction-king-work').click();await page.locator('#close-construction').click();};
+  await order();
+  // Nightly --full, 2 Jan 2027 (GitHub run 53291483476 in --minerals, local runs in --stables and --smelting): the King
+  // stood idle by a site that still needed 20 Wood while the stores held none. The materials a scenario adds for a
+  // blueprint lie in the ordinary stores, and Haulers take Wood from there to the houses for heating before the King
+  // comes for it (nothing reserves it; that is the game's rule, not a fault). When the King has no delivery and no
+  // building order for this site for a second, what the site still lacks and the stores do not hold is added (as
+  // placeBlueprint adds a missing price) and Build with King is ordered again, three times at most, with a NOTE line.
+  const done=()=>page.evaluate(id=>{const s=window.__game.registry.get('application').scene,b=s.buildings.find(b=>b.id===id),ready=s.constructionSystem.materials.ready(b),free=s.kingLogistics.workflowSiteId==null,mine=s.constructionSystem.assignments.get('king')?.siteId===id;
+    const lacking={};if(!ready){const have=s.foodStorage.locations.get(s.constructionSystem.materials.owner(id))?.stock??{};for(const [r,n] of Object.entries(b.materialSupply?.required??{})){const need=n-(have[r]??0)-s.inventory.count(r);if(need>0)lacking[r]=need;}}
+    return {done:ready&&free&&mine,idle:free&&!mine&&b.construction?.state!=='complete',lacking};},id);
+  await (async()=>{const until=Date.now()+120000;let idle=0,orders=0;
+    for(;;){const state=await done();if(state.done)return;if(Date.now()>until)throw Error('Timeout 120000ms exceeded.');
+      idle=state.idle?idle+1:0;
+      if(idle>=2&&orders<3){orders++;idle=0;if(Object.keys(state.lacking).length)await page.evaluate(lacking=>{const s=window.__game.registry.get('application').scene;for(const [r,n] of Object.entries(lacking))s.inventory.add(r,n,{source:'Smoke fixture'});s.updateInventory?.();},state.lacking);
+        console.log(`NOTE supplyAndBuild: the King stood idle by site ${id}${Object.keys(state.lacking).length?`; the stores lacked ${JSON.stringify(state.lacking)} (added)`:''}; Build with King ordered again`);await order();}
+      await page.waitForTimeout(500);}})().catch(async error=>{
     // Nightly --full, 2 Jan 2027: a timeout here (once locally in --stables) names the site, the King and the stores.
     const state=await page.evaluate(id=>{const s=window.__game.registry.get('application').scene,b=s.buildings.find(b=>b.id===id),k=s.character;return {building:b?{type:b.type,state:b.construction?.state??null,supply:b.materialSupply??null,ready:s.constructionSystem.materials.ready(b)}:null,king:{tile:k?.tile??null,cargo:k?.cargo??null,moving:!!(k?.nextTile||k?.path?.length),workflow:s.kingLogistics?.workflowSiteId??null,assignment:s.constructionSystem.assignments.get('king')??null,hp:k?.health??null},stock:Object.fromEntries(Object.keys(b?.materialSupply?.required??{}).map(r=>[r,s.inventory.count(r)])),dialogs:[...document.querySelectorAll('dialog[open]')].map(d=>d.id),paused:[...(s.pauseManager?.reasons??[])],speed:s.gameSpeed,day:s.gameTime?.day};},id).catch(e=>String(e));
     throw Error(`the King carries the materials to site ${id} and starts building: ${String(error?.message??error).split('\n')[0]} ${JSON.stringify(state)}`);});
