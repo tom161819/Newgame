@@ -28,8 +28,14 @@ export async function eventFeedSmoke(page,{screenshot=null}={}){
   await page.setViewportSize(size);
   // Entries stay while paused and fade once play resumes.
   const count=await rows.count();await page.waitForTimeout(500);assert.equal(await rows.count(),count,'paused: entries stay');
-  await page.evaluate(()=>{const s=window.__game.registry.get('application').scene;s.pauseManager.set('feed-smoke',false);for(const e of s.eventFeed.entries)e.expireAt=performance.now()+200;});
-  await page.waitForFunction(()=>document.querySelectorAll('#event-feed .feed-entry').length===0,null,{timeout:5000});
+  // Nightly --full, 2 Jan 2027: on the first update after a pause the feed adds the pause's length to every line's
+  // life (EventFeed.update), so shortening the lives in the same breath as the resume left them the whole pause to
+  // live: more than the 5 s below when the phone checks above ran slowly. The lives are cut after that update, and the
+  // wait is for these lines to fade (the shared game may report something of its own meanwhile).
+  await page.evaluate(()=>{const s=window.__game.registry.get('application').scene;s.pauseManager.set('feed-smoke',false);});
+  await page.waitForFunction(()=>window.__game.registry.get('application').scene.eventFeed.pausedAt===null,null,{timeout:5000});
+  await page.evaluate(()=>{const s=window.__game.registry.get('application').scene;for(const e of s.eventFeed.entries){e.expireAt=performance.now()+200;e.node?.setAttribute('data-feed-smoke','1');}});
+  await page.waitForFunction(()=>document.querySelectorAll('#event-feed .feed-entry[data-feed-smoke]').length===0,null,{timeout:5000}).catch(async error=>{const state=await page.evaluate(()=>{const s=window.__game.registry.get('application').scene,now=performance.now();return {entries:s.eventFeed.entries.map(e=>({key:e.key??e.id??null,text:String(e.text??e.message??'').slice(0,80),left:Math.round((e.expireAt??0)-now)})),rows:[...document.querySelectorAll('#event-feed .feed-entry')].map(e=>e.textContent.slice(0,80)),paused:[...(s.pauseManager?.reasons??[])],speed:s.gameSpeed,hidden:document.hidden};}).catch(e=>String(e));throw Error(`the feed empties once play resumes: ${String(error?.message??error).split('\n')[0]} ${JSON.stringify(state)}`);});
   await page.evaluate(()=>{const s=window.__game.registry.get('application').scene;document.querySelector('#notices-panel').hidden=window.__feedSmoke.hidden;s.worldCamera.following=window.__feedSmoke.following;s.worldCamera.panTarget=null;if(window.__feedSmoke.guide){s.tutorial.active=true;s.tutorial.update(true);s.royalGoalsPanel.render(true);}delete window.__feedSmoke;});
   console.log(`PASS #105 event feed: completion and attack events, column notices → feed → minimap without overlap on desktop and phone, phone minimap click, entries kept while paused and faded after (${count} entries)`);
 }
