@@ -239,6 +239,12 @@ try{
   await page.waitForFunction(()=>window.__game?.registry.get('application').scene?.kingLogistics);
   // A New Game from the setup opens Getting started once (0.9.3); the scenario below starts with it closed.
   await page.locator('#help-dialog').waitFor({timeout:10000});await page.evaluate(()=>{const d=document.querySelector('#help-dialog');if(d)d.open=false;});assert.equal(await page.locator('#help-dialog').evaluate(d=>d.open),false);
+  // Nightly --full, 2 Jan 2027 (GitHub run 53271183872, the first to get past --kingdom-bar): the game on this shared
+  // page was started above and then played on by itself for the 38 minutes the about eighty scenarios below take on
+  // their own pages: nineteen game days without food or a Castle. --ledger and the scenarios after it were written for
+  // a game a few seconds old (--smelting found no two residents for the Smelter). The shared game now waits, paused,
+  // until its first scenario.
+  await page.evaluate(()=>window.__game.registry.get('application').scene.pauseManager.set('smoke-own-pages',true));
   await step('getting-started',()=>gettingStartedSmoke(context,origin+base,instrument));
   await step('building-costs',()=>buildingCostsSmoke(context,origin+base,instrument));
   await step('e2',()=>quickStartSmoke(context,origin+base,instrument));
@@ -307,6 +313,7 @@ try{
   await step('fire',()=>fireSmoke(context,origin+base,instrument));
   await step('overview',()=>kingdomOverviewSmoke(context,origin+base,instrument));
   await step('kingdom-bar',()=>kingdomBarSmoke(context,origin+base,instrument));
+  await page.evaluate(()=>window.__game.registry.get('application').scene.pauseManager.set('smoke-own-pages',false));
   await step('ledger',()=>ledgerSmoke(page));
   await step('smelting',()=>smeltingSmoke(page));
   await step('military',()=>militarySmoke(page));
