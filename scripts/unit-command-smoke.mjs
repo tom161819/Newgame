@@ -36,8 +36,10 @@ export async function unitCommandSmoke(page){
   await page.mouse.move(a.x,a.y);await page.mouse.down();await page.mouse.move(b.x,b.y,{steps:8});await page.mouse.up();
   // Nightly --full, 2 Jan 2027: Phaser handles the pointer once a frame, and on a slow machine (a frame of 200 ms) the
   // selection was still empty when it was read right after the mouse went up (one local run). Up to 5 s for it.
+  // That was not the cause: in the chain the box at zoom 1.3 selects nobody every time (alone it passes). The message
+  // now names what lies under the two corners of the box and which tool is on.
   await page.waitForFunction(n=>window.__game.registry.get('application').scene.unitSelection.ids.size>=n,fixture.ids.length,{timeout:5000}).catch(()=>{});
-  assert.deepEqual((await page.evaluate(()=>[...window.__game.registry.get('application').scene.unitSelection.ids])).sort(),[...fixture.ids].sort(),`a box drawn at zoom ${zoom} selects the three villagers`);
+  assert.deepEqual((await page.evaluate(()=>[...window.__game.registry.get('application').scene.unitSelection.ids])).sort(),[...fixture.ids].sort(),`a box drawn at zoom ${zoom} selects the three villagers ${JSON.stringify(await page.evaluate(({a,b})=>{const at=p=>{const e=document.elementFromPoint(p.x,p.y);return e?`${e.tagName}#${e.id}.${String(e.className).slice(0,40)}`:null;},r=document.querySelector('canvas').getBoundingClientRect(),s=window.__game.registry.get('application').scene;return {a,b,atA:at(a),atB:at(b),canvas:[r.x,r.y,r.width,r.height],window:[innerWidth,innerHeight],dialogs:[...document.querySelectorAll('dialog[open]')].map(d=>d.id),buildMode:!!s.buildMode,tool:s.rockMiningTool?.active?.()??null,pavement:s.pavementTool?.active?.()??null};},{a,b}))}`);
  }
  const kingBefore=await page.evaluate(()=>window.__game.registry.get('application').scene.character.tile);
  await page.evaluate(id=>{window.__commandFirst=id;},fixture.ids[0]);

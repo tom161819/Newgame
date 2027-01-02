@@ -4,7 +4,7 @@
 The scheduled nightly of 1 Jan 2027 (run 53122530412, main `e64c5f9`) passed 62 scenarios in 27.5 minutes and stopped in `--ui-fixes-076`: the More toggle read "Méně" instead of "Více". Plan task `m-smoke-nocni-full-dobeh`. Scripts and the workflow only; no game code, no release.
 
 ## Files and systems
-`scripts/ui-fixes-076-smoke.mjs`, `scripts/ui-theme-smoke.mjs`, `scripts/side-cards-smoke.mjs`, `scripts/event-feed-smoke.mjs`, `scripts/forestry-smoke.mjs`, `scripts/building-menu-smoke.mjs` (`supplyAndBuild`), `scripts/building-tooltip-smoke.mjs`, `scripts/material-yard-smoke.mjs`, `scripts/dog-smoke.mjs`, `scripts/unit-command-smoke.mjs`, `.github/workflows/full-browser-regression.yml`.
+`scripts/ui-fixes-076-smoke.mjs`, `scripts/ui-theme-smoke.mjs`, `scripts/side-cards-smoke.mjs`, `scripts/event-feed-smoke.mjs`, `scripts/forestry-smoke.mjs`, `scripts/building-menu-smoke.mjs` (`supplyAndBuild`), `scripts/building-tooltip-smoke.mjs`, `scripts/material-yard-smoke.mjs`, `scripts/dog-smoke.mjs`, `scripts/unit-command-smoke.mjs`, `scripts/house-decorations-smoke.mjs`, `.github/workflows/full-browser-regression.yml`.
 
 ## Implementation decisions
 - All scenarios of one run share a browser context, so `localStorage` carries over. Three leaks were found by running the neighbours in a row (`--ui-theme --storage-window --side-cards --ui-fixes-076 --kingdom-bar`, reproducible every time):
@@ -17,7 +17,8 @@ The scheduled nightly of 1 Jan 2027 (run 53122530412, main `e64c5f9`) passed 62 
 - `material-yard` (manual run 53247231913, and 53097011379 the day before: the Quarry pile did not grow to 6 stone in 120 s). Cause found by forcing the timeout and reading the state: the game starts with a Hauler of its own, besides the one the scenario hires. While he carries the Starter Stockpile's 40 stone to the yard the pile grows; in a slower run he is done with it (yard 43 stone instead of 8) and takes every mined stone away at once. The "without a Hauler" step now lets every Hauler go. The state dump stays, with the Miner's presence at the Quarry (one Miner of three works at factor 0.6), rest and the other workers.
 - `supplyAndBuild`'s 120 s wait for the King's deliveries prints the site, the King and the stores on a timeout (one local timeout in `--stables`, not seen again, cause unknown).
 - `dog` (manual run 53249791227 stopped there after 54 scenarios, and one local run): the Hunter's button never showed "28 %". That is a level-1 Hunter's chance; the expected number now follows the level of the resident the scenario makes a Hunter, and a timeout prints the offered Hunters, the window's text and the dogs. Cause not proven.
-- `unit-commands` (first reached locally in this series): a box drawn with the mouse selected nobody when read right after the mouse went up; it now waits up to 5 s for the selection. Passed alone before and after, so only the next chain run shows whether that was the cause.
+- `decorations` (manual run 53255736746 stopped there after 66 scenarios, and one local run): the Swing Tree was not placed within 8 s. `placeAt` chose a free tile and clicked; somebody stepping onto it makes the game refuse the blueprint. It now chooses a fresh tile after 3 s, four times at most, and the last failure names the tile and who stands by it (the retry `placeBlueprint` already has). Cause not proven.
+- `unit-commands` (first reached locally in this series, **not fixed**): in the chain a box drawn with the mouse at zoom 1.3 selects nobody, every time; alone it passes. Waiting for the selection did not help. The message now names what lies under the two corners of the box and which tool is on.
 - The job limit goes from 40 to 120 minutes: half of the suite takes 27.5 minutes on GitHub.
 
 ## Save/Load impact
