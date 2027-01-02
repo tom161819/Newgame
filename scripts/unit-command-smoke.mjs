@@ -33,7 +33,11 @@ export async function unitCommandSmoke(page){
  for(const zoom of [.65,1.3]){
   await page.evaluate(zoom=>{const s=window.__game.registry.get('application').scene;s.unitSelection.clear();s.cameras.main.setZoom(zoom);s.cameras.main.preRender();},zoom);
   const points=await Promise.all(fixture.ids.map(id=>screen(id,true))),a={x:Math.min(...points.map(p=>p.x))-24*zoom,y:Math.min(...points.map(p=>p.y))-32*zoom},b={x:Math.max(...points.map(p=>p.x))+24*zoom,y:Math.max(...points.map(p=>p.y))+8*zoom};
-  await page.mouse.move(a.x,a.y);await page.mouse.down();await page.mouse.move(b.x,b.y,{steps:8});await page.mouse.up();assert.deepEqual((await page.evaluate(()=>[...window.__game.registry.get('application').scene.unitSelection.ids])).sort(),[...fixture.ids].sort());
+  await page.mouse.move(a.x,a.y);await page.mouse.down();await page.mouse.move(b.x,b.y,{steps:8});await page.mouse.up();
+  // Nightly --full, 2 Jan 2027: Phaser handles the pointer once a frame, and on a slow machine (a frame of 200 ms) the
+  // selection was still empty when it was read right after the mouse went up (one local run). Up to 5 s for it.
+  await page.waitForFunction(n=>window.__game.registry.get('application').scene.unitSelection.ids.size>=n,fixture.ids.length,{timeout:5000}).catch(()=>{});
+  assert.deepEqual((await page.evaluate(()=>[...window.__game.registry.get('application').scene.unitSelection.ids])).sort(),[...fixture.ids].sort(),`a box drawn at zoom ${zoom} selects the three villagers`);
  }
  const kingBefore=await page.evaluate(()=>window.__game.registry.get('application').scene.character.tile);
  await page.evaluate(id=>{window.__commandFirst=id;},fixture.ids[0]);
