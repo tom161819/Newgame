@@ -18,7 +18,11 @@ async function measure(page,name,speed){
 export async function performanceSmoke(context,url,instrument){
   const page=await context.newPage();await instrument?.(page);let others=[];
   try{
-    await page.addInitScript(()=>{try{localStorage.setItem('newgame.terrainLift','on');localStorage.setItem('newgame.tutorial','off');localStorage.setItem('newgame.devBalance',JSON.stringify({mode:true}));localStorage.removeItem('newgame.gameSpeed');}catch{}let state=77123;Math.random=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/2**32);});
+    // Nightly --full, 2 Jan 2027: these settings stayed in the browser, so every scenario after this one ran with the
+    // ground lifted (their clicks are computed for flat ground and landed a tile off on a slope: --decorations in GitHub
+    // runs 53255736746 and 53259757816) and with the Dev mode on. What the run came with is kept in sessionStorage by the
+    // first load and put back at the end.
+    await page.addInitScript(()=>{try{if(!sessionStorage.getItem('performance-smoke.kept'))sessionStorage.setItem('performance-smoke.kept',JSON.stringify(Object.fromEntries(['newgame.terrainLift','newgame.tutorial','newgame.devBalance','newgame.gameSpeed'].map(k=>[k,localStorage.getItem(k)]))));localStorage.setItem('newgame.terrainLift','on');localStorage.setItem('newgame.tutorial','off');localStorage.setItem('newgame.devBalance',JSON.stringify({mode:true}));localStorage.removeItem('newgame.gameSpeed');}catch{}let state=77123;Math.random=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/2**32);});
     await page.goto(url);await page.locator('#new-game:not([disabled])').click();await page.locator('#start-game').click();
     await page.waitForFunction(()=>window.__game?.registry.get('application').scene?.devBalancePanel?.profiler);
     // No Escape here: since 0.86 it opens the pause menu on the map, and a paused game neither builds nor advances.
@@ -65,5 +69,5 @@ export async function performanceSmoke(context,url,instrument){
     for(const r of results){const b=expected[r.name];if(b)assert.ok(r.fps>=b.fps*(1-TOLERANCE),`${r.name}: ${r.fps} FPS is more than 20 % below the ${env} baseline ${b.fps} FPS`);}
     console.log(`PASS performance: start, 25-resident village ×1/×3 and night within 20 % of the ${env} FPS baseline (/tmp/perf.json)`);
     return report;
-  }finally{await page.close();for(const p of others)await p.evaluate(()=>window.__game?.loop?.wake?.()).catch(()=>{});}
+  }finally{await page.evaluate(()=>{const kept=JSON.parse(sessionStorage.getItem('performance-smoke.kept')??'null');if(kept)for(const [k,v] of Object.entries(kept))if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v);}).catch(()=>{});await page.close();for(const p of others)await p.evaluate(()=>window.__game?.loop?.wake?.()).catch(()=>{});}
 }

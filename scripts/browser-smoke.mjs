@@ -138,9 +138,15 @@ const currentOnly=args.includes('--current-only');
 // on the shared main page may then start from an unusual state: re-run a failed one alone with its own flag.
 const keepGoing=args.includes('--keep-going'),failures=[];
 const selected=name=>args.includes('--full')||args.includes(`--${name}`);
+// Nightly --full, 2 Jan 2027: every scenario shares one browser context, so a setting one of them leaves in
+// localStorage changes the game for all that follow (the UI style, the Build menu's category, the open HUD details, the
+// lifted ground and the Dev mode each stopped a later scenario). After each scenario the settings below are compared
+// with what the run started with; a changed one is named in the log ("NOTE --name left …") and put back.
+const GUARDED_SETTINGS=['newgame.terrainLift','newgame.uiStyle','newgame.buildingCategory','newgame.hud.details','newgame.devBalance','newgame.language','newgame.tutorial','newgame.tips','newgame.gameSpeed','newgame.setupCustom'];
+let settingsGuard=null;
 async function step(name,run){
-  if(!selected(name))return;if(!keepGoing)return run();
-  const started=Date.now();try{await run();}catch(error){failures.push(name);console.log(`FAIL --${name} (${Math.round((Date.now()-started)/1000)} s): ${String(error?.message??error).split('\n')[0].slice(0,300)}`);}
+  if(!selected(name))return;if(!keepGoing){await run();await settingsGuard?.(name);return;}
+  const started=Date.now();try{await run();await settingsGuard?.(name);}catch(error){failures.push(name);console.log(`FAIL --${name} (${Math.round((Date.now()-started)/1000)} s): ${String(error?.message??error).split('\n')[0].slice(0,1500)}`);}
 }
 if(!currentOnly)await stageArchivedSnapshots({source:path.join(root,'public/versions'),target:path.join(dist,'versions')});
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp'};
@@ -170,6 +176,12 @@ try{
   // the lift on again.
   await context.addInitScript(()=>{try{if(!localStorage.getItem('newgame.terrainLift'))localStorage.setItem('newgame.terrainLift','off');}catch{}});
   await context.addInitScript(()=>{try{if(!localStorage.getItem('newgame.setupCustom'))localStorage.setItem('newgame.setupCustom','open');if(!localStorage.getItem('newgame.tutorial'))localStorage.setItem('newgame.tutorial','off');if(!localStorage.getItem('newgame.tips'))localStorage.setItem('newgame.tips','off');}catch{}});
+  {const probe=async(fn,arg)=>{const p=await context.newPage();try{await p.goto(origin+base+'versions/catalog.json');return await p.evaluate(fn,arg);}finally{await p.close();}};
+    // The game writes its defaults (style, language, folded details) on its first load; the start is read after that.
+    {const p=await context.newPage();try{await p.goto(origin+base);await p.waitForFunction(()=>!!window.__game,null,{timeout:30000}).catch(()=>{});}finally{await p.close();}}
+    const kept=await probe(keys=>Object.fromEntries(keys.map(k=>[k,localStorage.getItem(k)])),GUARDED_SETTINGS);
+    settingsGuard=async name=>{const left=await probe(kept=>{const left={};for(const [k,v] of Object.entries(kept)){const now=localStorage.getItem(k);if(now!==v){left[k]=now;if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v);}}return left;},kept).catch(()=>({}));
+      if(Object.keys(left).length)console.log(`NOTE --${name} left ${Object.entries(left).map(([k,v])=>`${k}=${v==null?'(removed)':String(v).slice(0,60)}`).join(', ')}; put back`);};}
   // m-uroven-kralovstvi: the scenarios were written before buildings and the population cap followed the Castle level
   // (GameScene sets scene.kingdomRanks=true; the game has no switch for it), so they run with the ranks off, like the
   // Test map. The assignment is caught on its way to the scene; nothing is added to the game. SMOKE_RANKS=on keeps them.
