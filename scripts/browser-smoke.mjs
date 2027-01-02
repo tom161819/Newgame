@@ -188,6 +188,9 @@ try{
   // A restarted scene (Load, New Game) is the same object and assigns true again, so its own property ignores every write.
   if(process.env.SMOKE_RANKS!=='on')await context.addInitScript(()=>{Object.defineProperty(Object.prototype,'kingdomRanks',{configurable:true,get(){return undefined;},set(){Object.defineProperty(this,'kingdomRanks',{get(){return false;},set(){},configurable:true,enumerable:true});}});});
   // E3: the smokes were written for the Getting started window after New Game; the arrow tutorial has its own smoke.
+  // SMOKE_RENDERER=canvas runs the game on Canvas, as on GitHub's runners (no WebGL there): some checks read the
+  // canvas pixels and run only then (--fog-brightness).
+  if(process.env.SMOKE_RENDERER)await context.addInitScript(r=>{try{localStorage.setItem('newgame.renderer',r);}catch{}},process.env.SMOKE_RENDERER);
   if(process.env.SMOKE_UI_STYLE)await context.addInitScript(style=>{try{localStorage.setItem('newgame.uiStyle',style);}catch{}},process.env.SMOKE_UI_STYLE);page.on('request',request=>requests.push(request.url()));
   const instrument=async p=>{
     p.on('pageerror',e=>errors.push(e.message));p.on('response',r=>{if(r.status()>=400)errors.push(`${r.status()} ${r.url()}`);});
