@@ -35,7 +35,7 @@ The scheduled nightly of 1 Jan 2027 (run 53122530412, main `e64c5f9`) passed 62 
 None.
 
 ## Testing
-- **`Full browser regression (nightly)` run 53298255833 on this branch (`58b4582`): green from start to end in 61 minutes, 160 PASS lines, the first whole green run since November.** Thirteen manual runs before it each stopped one step further (listed above).
+- **`Full browser regression (nightly)` run 53298255833 on this branch (`58b4582`): green from start to end in 61 minutes, 160 PASS lines, the first whole green run since November.** Thirteen manual runs before it stopped at the places listed above (most of them further than the one before).
 - One green run is not proof against the random ones: `thieves` is not understood, and `dog`, `decorations`, `building-tooltip` got retries without a proven cause.
 - Locally on the 0.151.7 build: `npm test` 1548/1548; the shared-page chain (`--ledger` … `--building-unlocks`) green on Canvas; the end of the suite with the archive checks green; each fix alone or in its sequence as noted above.
 
